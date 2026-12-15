@@ -1,0 +1,82 @@
+import type { Conn, Ctx, Leg, Transfer } from "../types";
+import { addMin, diffMin } from "./format";
+import { dbDone, legCancelled } from "./db";
+
+/** Verbindung aus fertigen Abschnitten zusammensetzen (auch für selbst gewählte Anschlüsse) */
+export function buildConn(legs: Leg[]): Conn {
+  const vehicles = legs.filter(l => l.type !== "PEDESTRIAN");
+  // Umstiege prüfen: Abfahrt (real) des nächsten Fahrzeugs minus Ankunft (real) des vorherigen minus Fußweg
+  const transfers: Transfer[] = [];
+  for (let i = 0, prev: Leg | null = null, walk = 0; i < legs.length; i++) {
+    const l = legs[i];
+    if (l.type === "PEDESTRIAN") { if (prev) walk += l.dur; continue; }
+    if (prev) {
+      // total = Ankunft bis Abfahrt (inkl. Fußweg), real = Puffer nach dem Fußweg
+      const totalPlan = diffMin(l.depPlan, prev.arrPlan);
+      const total = diffMin(l.depReal, prev.arrReal);
+      const planned = totalPlan - walk;
+      const real = total - walk;
+      transfers.push({ at: l.from, afterIdx: legs.indexOf(prev), toIdx: i, walk, planned, real, total, totalPlan,
+        status: real < 0 ? "bad" : real < 2 ? "warn" : "ok" });
+    }
+    prev = l; walk = 0;
+  }
+  const first = legs[0], last = legs[legs.length - 1];
+  const via = vehicles[0] ? vehicles[0].to : "";
+  const anyRt = vehicles.some(v => v.rt);
+  const risky = transfers.some(t => t.status === "bad");
+  const tight = transfers.some(t => t.status === "warn");
+  const sig = vehicles.map(l => l.line + "@" + l.depPlan.getTime()).join("|");
+  // Start/Ende aus dem ersten bzw. letzten Fahrzeug ableiten: Fußwege davor/danach haben keine eigene Echtzeit
+  // (MVG schiebt sie teils schon mit der Verspätung mit), daher Soll und Ist über das Fahrzeug minus/plus Gehzeit
+  const fv = vehicles[0], lv = vehicles[vehicles.length - 1];
+  const preWalk = fv ? legs.slice(0, legs.indexOf(fv)).reduce((a, l) => a + l.dur, 0) : 0;
+  const postWalk = lv ? legs.slice(legs.indexOf(lv) + 1).reduce((a, l) => a + l.dur, 0) : 0;
+  const depPlan = fv ? addMin(fv.depPlan, -preWalk) : first.depPlan, depReal = fv ? addMin(fv.depReal, -preWalk) : first.depReal;
+  const arrPlan = lv ? addMin(lv.arrPlan, postWalk) : last.arrPlan, arrReal = lv ? addMin(lv.arrReal, postWalk) : last.arrReal;
+  return {
+    legs, vehicles, transfers, via, anyRt, risky, tight, sig,
+    get cancelled() { return vehicles.some(legCancelled); },
+    depPlan, depReal, arrPlan, arrReal,
+    firstVehicle: vehicles[0] || first
+  };
+}
+
+/** Auswahl der besten Verbindung */
+export function pickBest(conns: Conn[], ctx: Ctx): Conn | null {
+  const usable = conns.filter(c => !c.cancelled && !c.risky);
+  const main = usable.filter(c => !c.extra);   // ergänzte Fahrten nur empfehlen, wenn sonst nichts geht
+  let pool = main.length ? main : usable.length ? usable : conns;
+  if (ctx.mode === "now") { const fut = pool.filter(c => c.depReal >= addMin(ctx.now, -1)); if (fut.length) pool = fut; }
+  if (!pool.length) return null;
+  const arrFirst = (a: Conn, b: Conn) => (b.arrReal < a.arrReal || (+b.arrReal === +a.arrReal && b.depReal > a.depReal)) ? b : a;
+  if (ctx.mode === "start") {
+    const latest = ctx.latest!;
+    const onTime = pool.filter(c => c.arrReal <= latest && c.depReal >= ctx.now);
+    const cand = onTime.length ? onTime : pool.filter(c => c.arrReal <= latest);
+    if (cand.length) return cand.reduce((a, b) => (b.depReal > a.depReal || (+b.depReal === +a.depReal && b.arrReal < a.arrReal)) ? b : a);
+    return pool.reduce((a, b) => b.arrReal < a.arrReal ? b : a);
+  }
+  if (ctx.mode === "end") {   // beste Fahrt nach dem offiziellen Schulende
+    const reg = pool.filter(c => c.depReal >= ctx.regular!);
+    if (reg.length) return reg.reduce(arrFirst);
+  }
+  return pool.reduce(arrFirst);
+}
+
+export interface ConnStatus { cls: "ok" | "warn" | "bad" | "info"; txt: string }
+export function connStatus(c: Conn, ctx: Ctx): ConnStatus {
+  if (c.cancelled) return { cls: "bad", txt: "Ausfall" };
+  if (c.risky) return { cls: "bad", txt: "Anschluss gefährdet" };
+  if (ctx.mode === "start" && c.arrReal > ctx.deadline!) return { cls: "bad", txt: "zu spät" };
+  if (ctx.mode === "start" && c.arrReal > ctx.latest!) return { cls: "warn", txt: "sehr knapp" };
+  if (c.tight) return { cls: "warn", txt: "Umstieg knapp" };
+  if ((ctx.mode !== "start" && c.depReal < ctx.now) || dbDone(c.firstVehicle, "dp")) return { cls: "info", txt: c.arrReal > new Date() ? "unterwegs" : "abgefahren" };
+  if (!c.anyRt) return { cls: "info", txt: "Fahrplan" };
+  return { cls: "ok", txt: "Anschluss passt" };
+}
+
+/** Fortschritt einer Fahrt: 0 = noch nicht abgefahren, 1 = angekommen */
+export const railP = (d: number, a: number, now: number) => a > d ? Math.min(1, Math.max(0, (now - d) / (a - d))) : (now >= a ? 1 : 0);
+/** Gemeldete Abfahrt: Punkt mindestens am Anfang; gemeldete Ankunft: Fahrt vollständig */
+export const railFix = (p: number, s: boolean, e: boolean) => e ? 1 : s ? Math.min(Math.max(p, .02), .98) : p;

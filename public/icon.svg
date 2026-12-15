@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B1BFF"/><stop offset=".55" stop-color="#8B2BFF"/><stop offset="1" stop-color="#FF2E9A"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0A2A"/><stop offset="1" stop-color="#1B1050"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- Straße im Fluchtpunkt -->
+  <path d="M256 330L40 512H472Z" fill="#0A0A2A" opacity=".55"/>
+  <g stroke="#39FF14" stroke-width="7" stroke-linecap="round" stroke-dasharray="14 22" opacity=".9" filter="url(#soft)"><path d="M256 420V512"/></g>
+  <!-- Neon-Linien links/rechts -->
+  <g stroke="#00F5FF" stroke-width="7" stroke-linecap="round" filter="url(#soft)" opacity=".9"><path d="M28 120h58M14 150h40M40 180h30M484 120h-58M498 150h-40M472 180h-30"/></g>
+  <!-- Bus von vorn -->
+  <g filter="url(#glow)">
+    <rect x="96" y="92" width="320" height="330" rx="62" fill="#0A0A2A" stroke="#00F5FF" stroke-width="10"/>
+  </g>
+  <!-- Zielanzeige -->
+  <rect x="146" y="120" width="220" height="50" rx="14" fill="#0A0A2A" stroke="#FF2E9A" stroke-width="5" filter="url(#soft)"/>
+  <path d="M190 145H318M296 128l24 17-24 17" stroke="#39FF14" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft)"/>
+  <!-- Frontscheibe -->
+  <rect x="126" y="192" width="260" height="124" rx="26" fill="url(#glass)" stroke="#00F5FF" stroke-width="6"/>
+  <path d="M126 250L250 192H300L186 316H152Q126 316 126 290Z" fill="url(#shine)"/>
+  <path d="M256 192V316" stroke="#00F5FF" stroke-width="5" opacity=".7"/>
+  <!-- Scheinwerfer -->
+  <g filter="url(#glow)"><circle cx="164" cy="366" r="22" fill="#FFF36B"/><circle cx="348" cy="366" r="22" fill="#FFF36B"/></g>
+  <!-- Grill / Lächeln -->
+  <path d="M208 372Q256 408 304 372" stroke="#FF2E9A" stroke-width="10" fill="none" stroke-linecap="round" filter="url(#soft)"/>
+  <!-- Räder -->
+  <rect x="120" y="412" width="62" height="34" rx="12" fill="#0A0A2A" stroke="#00F5FF" stroke-width="5"/>
+  <rect x="330" y="412" width="62" height="34" rx="12" fill="#0A0A2A" stroke="#00F5FF" stroke-width="5"/>
+</svg>
