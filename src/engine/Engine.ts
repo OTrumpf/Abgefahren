@@ -506,8 +506,7 @@ export class Engine {
 
   private async fetchConns(from: string, to: string, when: Date): Promise<Conn[]> {
     const q: RouteQuery = { from, to, when, arrival: false };
-    // ein zweiter Versuch, damit ein einzelner Aussetzer keine Fahrten verschwinden lässt
-    const res = await this.provider.routes(q).catch(() => new Promise<void>(r => setTimeout(r, 800)).then(() => this.provider.routes(q)));
+    const res = await this.provider.routes(q);
     const out: Conn[] = [];
     res.forEach(legs => { try { out.push(buildConn(legs)); } catch { /* unbrauchbar */ } });
     return out;
