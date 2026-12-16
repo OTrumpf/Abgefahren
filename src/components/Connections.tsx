@@ -91,7 +91,7 @@ function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
                 </div>
                 <div className="chips">
                   <Chip type={l.type} line={l.line} /><span className="dir">Richtung {l.dest}</span>{" "}
-                  {dbDone(l, "dp") ? <Done leg={l} kind="dp" /> : <Delay delay={l.depDelay} rt={l.rt} cancelled={legCancelled(l)} />}
+                  {dbDone(l, "dp") ? null : <Delay delay={l.depDelay} rt={l.rt} cancelled={legCancelled(l)} />}{" "}<Done leg={l} kind="dp" />
                 </div>
                 <div className="dir">
                   an {l.to} <TimeView planned={l.arrPlan} real={l.arrReal} delay={l.arrDelay} rt={l.rt} /><DbTag leg={l} kind="ar" />{" "}

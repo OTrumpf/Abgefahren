@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Conn, Leg } from "../types";
-import { dbDiffText, dbDone, dbFor } from "../lib/db";
+import { dbDiffText, dbFor, legDone } from "../lib/db";
 import { diffMin, fmt, fmtShortDay, sameDay } from "../lib/format";
 import { wxAt } from "../lib/weather";
 import type { LatLng } from "../types";
@@ -45,8 +45,11 @@ export function DbTag({ leg, kind }: { leg: Leg; kind: "dp" | "ar" }) {
 }
 
 export function Done({ leg, kind }: { leg: Leg; kind: "dp" | "ar" }) {
-  const t = dbDone(leg, kind);
-  return t ? <span className="delay done" title="Von der DB gemeldet">{kind === "dp" ? "abgefahren" : "angekommen"} {fmt(t)}</span> : null;
+  useTick();
+  const d = legDone(leg, kind);
+  if (!d) return null;
+  const title = d.db ? "Von der DB gemeldet" : leg.rt ? "Nach Echtzeitdaten" : "Nach Fahrplan";
+  return <span className="delay done" title={title}>{kind === "dp" ? "abgefahren" : "angekommen"} {fmt(d.t)}</span>;
 }
 
 /** Abfahrtsdatum nur zeigen, wenn die Fahrt nicht heute ist */

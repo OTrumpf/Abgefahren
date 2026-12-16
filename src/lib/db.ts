@@ -190,3 +190,16 @@ export function dbErrText(e: DbError | null): string {
   if (e && e.name === "AbortError") return "Letzter Abgleich fehlgeschlagen: Die DB hat nicht rechtzeitig geantwortet.";
   return "Letzter Abgleich fehlgeschlagen: Der Browser hat die Anfrage blockiert oder es gibt keine Verbindung. Dann hilft nur der Proxy (db-proxy/worker.js).";
 }
+
+/**
+ * Status „abgefahren“/„angekommen“ je Abschnitt (alle Verkehrsmittel).
+ * Vorrang: von der DB gemeldet (S-Bahn); sonst aus der Echtzeit- bzw. Planzeit des Verbunds abgeleitet.
+ * Ausfälle und Fußwege liefern null.
+ */
+export function legDone(l: Leg, kind: Kind, now: number = Date.now()): { t: Date; db: boolean } | null {
+  if (l.type === "PEDESTRIAN" || legCancelled(l)) return null;
+  const d = dbDone(l, kind);
+  if (d) return { t: d, db: true };
+  const t = kind === "dp" ? l.depReal : l.arrReal;
+  return +t <= now ? { t, db: false } : null;
+}
