@@ -117,7 +117,7 @@ function ConnHead({ c, ctx, isBest }: { c: Conn; ctx: Ctx; isBest: boolean }) {
     <div className="row2">
       {isBest && <span className="pill ok">Empfohlen</span>}
       {c.custom && <span className="pill info">Eigene Auswahl</span>}
-      <span className={`pill ${st.cls}`}>{st.txt}</span>
+      {st.txt && <span className={`pill ${st.cls}`}>{st.txt}</span>}
       {connDbDiffers(c) && <span className="pill warn" title="Die DB meldet für die S-Bahn eine andere Zeit als der Verbund">DB weicht ab</span>}
       {c.legs.map((l, i) => <Chip key={i} type={l.type} line={l.line} dur={l.dur} />)}
       <span className="sub">über {shortName(c.via)}</span>
