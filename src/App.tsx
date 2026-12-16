@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Engine, type Snapshot } from "./engine/Engine";
 import { EngineContext, useEngine, useSnapshot } from "./engine/context";
 import { loadSettings, saveSettings, termsOf } from "./lib/settings";
@@ -47,6 +47,34 @@ function TitlePart({ s, kind }: { s: Snapshot; kind: "start" | "end" }) {
   );
 }
 
+// Passt das Logo an den Titel an: Oberkante = Versalhöhe der ersten Zeile,
+// Unterkante = Grundlinie der letzten Zeile (ohne Unterlängen).
+function fitLogo(brand: HTMLElement, h1: HTMLElement, img: HTMLElement) {
+  const cs = getComputedStyle(h1);
+  const fs = parseFloat(cs.fontSize);
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx || !fs) return;
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = ctx.measureText("H");
+  const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent, cap = m.actualBoundingBoxAscent;
+  if (!asc || !cap) return;
+  const lh = parseFloat(cs.lineHeight) || fs * 1.1;
+  const base: number[] = [];
+  h1.childNodes.forEach(n => {
+    const r = document.createRange();
+    if (n.nodeType === 3) { r.selectNodeContents(n); const b = r.getClientRects()[0]; if (b) base.push(b.top + asc); }
+    else if (n instanceof HTMLSelectElement) base.push(n.getBoundingClientRect().top + (lh - (asc + desc)) / 2 + asc);
+    else { r.selectNodeContents(n); const b = r.getClientRects()[0]; if (b) base.push(b.top + asc); }
+  });
+  if (!base.length) return;
+  const first = Math.min(...base), last = Math.max(...base);
+  const size = Math.round((last - first + cap) * 2) / 2;
+  const offset = first - cap - brand.getBoundingClientRect().top;
+  img.style.width = img.style.height = `${size}px`;
+  img.style.borderRadius = `${size * 0.25}px`;
+  img.style.marginTop = `${Math.max(0, offset)}px`;
+}
+
 function Main() {
   const engine = useEngine();
   const s = useSnapshot();
@@ -54,6 +82,18 @@ function Main() {
   const [tab, setTab] = useState<"best" | "gantt" | "all">("best");
   const terms = termsOf(s.settings.mode);
   const hin = s.dir === "hin";
+
+  const brandRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const logoRef = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const run = () => { if (brandRef.current && titleRef.current && logoRef.current) fitLogo(brandRef.current, titleRef.current, logoRef.current); };
+    run();
+    const ro = new ResizeObserver(run);
+    if (titleRef.current) ro.observe(titleRef.current);
+    document.fonts?.ready.then(run);
+    return () => ro.disconnect();
+  });
 
   useEffect(() => { engine.start(); if (geoAllowedBefore()) startGeo(); return () => engine.stop(); }, [engine]);
   useEffect(() => { document.title = `Abgefahren – ${terms.name}`; }, [terms.name]);
@@ -68,10 +108,10 @@ function Main() {
   return (
     <div className={`wrap${s.switching ? " stale" : ""}`}>
       <header>
-        <div className="brand">
-          <img src={logo} alt="" width={44} height={44} />
+        <div className="brand" ref={brandRef}>
+          <img ref={logoRef} src={logo} alt="" width={44} height={44} />
           <div>
-            <h1 className="title">
+            <h1 className="title" ref={titleRef}>
               <TitlePart s={s} kind={hin ? "start" : "end"} />
               <span aria-hidden="true">→</span>
               <TitlePart s={s} kind={hin ? "end" : "start"} />

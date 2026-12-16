@@ -235,7 +235,7 @@ h1.title .tsel option{font:500 1rem var(--f-body);color:#000}
 @media (prefers-reduced-motion:reduce){.leg .rail .pt,.leg .rail .done{transition:none}.leg .rail.run .pt::after{display:none}}
 
 /* Kopfzeile mit Logo */
-.brand{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:flex-start;gap:12px}
 .brand img{width:44px;height:44px;border-radius:11px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .sitefoot{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:.8rem;color:var(--muted);padding:6px 0 0}
 .sitefoot a,.linkbtn{color:inherit;text-decoration:underline;background:none;border:0;padding:0;font:inherit;cursor:pointer}
