@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ModeId, Settings } from "../types";
-import { DEFAULTS, emptyDraft, termsOf } from "../lib/settings";
+import { emptyDraft, termsOf } from "../lib/settings";
 import { stopTitle } from "../lib/format";
 import { getProvider } from "../providers";
 import { Draft, ModeField, ProviderField, StopFields, TimeFields, draftToSettings, validateDraft } from "./Fields";
@@ -10,15 +10,15 @@ const logo = `${import.meta.env.BASE_URL}icon.svg`;
 
 /** Auswahl auf der Startseite: legt die Art des Wegs und passende Vorgaben für die nächsten Seiten fest */
 const ROLES: { mode: ModeId; title: string; text: string; preset: Partial<Pick<Settings, "schoolStart" | "schoolEnd" | "startLead" | "endLead">> }[] = [
-  { mode: "schule", title: "Schüler", text: "Pünktlich zum Unterricht, auch wenn die S-Bahn wackelt, und wieder heim nach Schulschluss.", preset: { schoolStart: DEFAULTS.schoolStart, schoolEnd: DEFAULTS.schoolEnd, startLead: DEFAULTS.startLead, endLead: DEFAULTS.endLead } },
-  { mode: "pendeln", title: "Pendler", text: "Längere Fahrten mit mehreren Verkehrsmitteln: Anschlüsse im Blick, Alternativen mit einem Tipp.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 120, endLead: 15 } },
+  { mode: "schule", title: "Schüler", text: "Pünktlich zum Unterricht, auch wenn die S-Bahn wackelt, und wieder heim nach Schulschluss.", preset: { schoolStart: "08:00", schoolEnd: "13:00", startLead: 90, endLead: 15 } },
+  { mode: "pendeln", title: "Pendler", text: "Längere Fahrten mit mehreren Verkehrsmitteln: Anschlüsse im Blick, Alternativen mit einem Tipp.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15 } },
   { mode: "arbeit", title: "Berufstätige", text: "Jeden Tag derselbe Weg, jeden Tag die passende Verbindung, ohne lange zu suchen.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15 } }
 ];
 
 /** Einführung beim ersten Aufruf: Zweck der App, dann Schritt für Schritt durch die Einstellungen (ohne DB-Schlüssel) */
 export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void; initial?: Settings }) {
   const [step, setStep] = useState(0);
-  const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : emptyDraft());
+  const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : { ...emptyDraft(), ...ROLES[0].preset });
   const [err, setErr] = useState("");
   const set = (p: Partial<Draft>) => { setD(x => ({ ...x, ...p })); setErr(""); };
   const t = termsOf(d.mode);
