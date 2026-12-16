@@ -290,3 +290,8 @@ h1.title .tsel option{font:500 1rem var(--f-body);color:#000}
 .page ul{margin:0;padding-left:1.2rem}
 @media (min-width:600px){.onb-for{grid-template-columns:1fr 1fr 1fr}.onb{max-width:760px}}
 .qr svg{width:min(240px,100%);height:auto;background:#fff;border-radius:8px}
+
+.gantt{position:relative}
+.gzoom{position:sticky;left:0;display:flex;gap:8px;justify-content:flex-end;padding:6px 10px 0}
+.gzoom button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:24px;font-weight:700;line-height:1;touch-action:manipulation}
+.gzoom button:disabled{opacity:.35}
