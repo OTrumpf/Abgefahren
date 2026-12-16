@@ -11,5 +11,12 @@ export default defineConfig({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: { outDir: "dist", sourcemap: false },
-  test: { environment: "jsdom", include: ["src/**/*.test.ts"] }
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
+    globalSetup: ["src/test/global-setup.ts"],
+    setupFiles: ["src/test/setup.ts"],
+    restoreMocks: true,
+    coverage: { provider: "v8", include: ["src/lib/**", "src/providers/**", "src/components/**"], exclude: ["src/**/*.test.*", "src/test/**"], reporter: ["text-summary", "text"] }
+  }
 });

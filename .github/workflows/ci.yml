@@ -1,14 +1,22 @@
 name: CI
 
+# Pflicht-Check für Pull Requests und für main. In den Branch-Protection-Regeln als „CI / check“ eintragen.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +26,15 @@ jobs:
           node-version: 22
           cache: npm
       - name: Version prüfen (Minor muss gegenüber der Basis steigen)
+        if: github.event_name == 'pull_request'
         run: node scripts/version.mjs check "origin/${{ github.base_ref }}"
+      - name: Version prüfen (Dateien synchron)
+        if: github.event_name != 'pull_request'
+        run: node scripts/version.mjs check
       - run: npm ci
-      - run: npm test
-      - run: npm run build
+      - name: Typprüfung
+        run: npm run typecheck
+      - name: Tests
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build

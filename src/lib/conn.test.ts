@@ -59,3 +59,126 @@ describe("Hilfsfunktionen", () => {
     expect(pathMeters([[48, 11], [48, 11.001]])).toBeGreaterThan(70);
   });
 });
+
+import { connStatus, mergeWalks } from "./conn";
+import type { Ctx } from "../types";
+import { leg as mkLeg, min as m, T0 as t0 } from "../test/leg";
+
+describe("buildConn: Zeiten und Flags", () => {
+  it("leitet Abfahrt und Ankunft aus erstem und letztem Fahrzeug ab (Fußwege davor/danach eingerechnet)", () => {
+    const c = buildConn([mkLeg("Fuß", "PEDESTRIAN", 0, 4), mkLeg("S2", "SBAHN", 4, 20, { depDelay: 3, arrDelay: 3 }), mkLeg("Fuß", "PEDESTRIAN", 20, 25)]);
+    expect(c.depPlan).toEqual(m(0));
+    expect(c.depReal).toEqual(m(3));
+    expect(c.arrPlan).toEqual(m(25));
+    expect(c.arrReal).toEqual(m(28));
+    expect(c.transfers).toHaveLength(0);
+    expect(c.via).toBe("B");
+  });
+  it("Umstiegsstatus: bad unter 0, warn unter 2, sonst ok", () => {
+    const st = (gap: number) => buildConn([mkLeg("S2", "SBAHN", 0, 10), mkLeg("708", "BUS", 10 + gap, 30)]).transfers[0].status;
+    expect(st(-1)).toBe("bad");
+    expect(st(0)).toBe("warn");
+    expect(st(1)).toBe("warn");
+    expect(st(2)).toBe("ok");
+  });
+  it("trennt geplanten und echten Puffer bei Verspätung", () => {
+    const c = buildConn([mkLeg("S2", "SBAHN", 0, 10, { arrDelay: 3 }), mkLeg("708", "BUS", 15, 30)]);
+    expect(c.transfers[0]).toMatchObject({ planned: 5, real: 2, status: "ok" });
+  });
+  it("Signatur und Ausfall", () => {
+    const c = buildConn([mkLeg("S2", "SBAHN", 0, 10), mkLeg("708", "BUS", 15, 30, { cancelled: true })]);
+    expect(c.sig).toBe(`S2@${+m(0)}|708@${+m(15)}`);
+    expect(c.cancelled).toBe(true);
+    expect(buildConn([mkLeg("S2", "SBAHN", 0, 10)]).cancelled).toBe(false);
+  });
+  it("anyRt ist nur wahr, wenn ein Fahrzeug Echtzeit hat", () => {
+    expect(buildConn([mkLeg("S2", "SBAHN", 0, 10, { rt: false })]).anyRt).toBe(false);
+    expect(buildConn([mkLeg("S2", "SBAHN", 0, 10, { rt: false }), mkLeg("708", "BUS", 15, 30)]).anyRt).toBe(true);
+  });
+});
+
+describe("mergeWalks", () => {
+  it("lässt einzelne Fußwege und Fahrzeuge unverändert", () => {
+    const legs = [mkLeg("Fuß", "PEDESTRIAN", 0, 3), mkLeg("S2", "SBAHN", 3, 20)];
+    expect(mergeWalks(legs)).toEqual(legs);
+  });
+  it("führt Meldungen zusammen ohne Doppelte", () => {
+    const r = mergeWalks([mkLeg("Fuß", "PEDESTRIAN", 0, 3, { msgs: ["a", "b"] }), mkLeg("Fuß", "PEDESTRIAN", 3, 5, { msgs: ["b", "c"] })]);
+    expect(r[0].msgs).toEqual(["a", "b", "c"]);
+  });
+  it("verbindet Linien, wenn beide vorhanden sind", () => {
+    const r = mergeWalks([mkLeg("Fuß", "PEDESTRIAN", 0, 3, { poly: [[1, 1]] }), mkLeg("Fuß", "PEDESTRIAN", 3, 5, { poly: [[2, 2]] })]);
+    expect(r[0].poly).toEqual([[1, 1], [2, 2]]);
+  });
+});
+
+describe("pickBest: Modi", () => {
+  const ctx = (o: Partial<Ctx>): Ctx => ({ mode: "now", now: t0, ...o });
+  it("now: ignoriert bereits abgefahrene Fahrten, solange es spätere gibt", () => {
+    const gone = buildConn([mkLeg("S2", "SBAHN", -10, 20)]);
+    const next = buildConn([mkLeg("S2", "SBAHN", 5, 40)]);
+    expect(pickBest([gone, next], ctx({}))).toBe(next);
+  });
+  it("now: nimmt bei gleicher Ankunft die spätere Abfahrt", () => {
+    const early = buildConn([mkLeg("S2", "SBAHN", 5, 40)]);
+    const late = buildConn([mkLeg("S2", "SBAHN", 15, 40)]);
+    expect(pickBest([early, late], ctx({}))).toBe(late);
+  });
+  it("start: nimmt die späteste Abfahrt, die noch rechtzeitig ankommt", () => {
+    const a = buildConn([mkLeg("S2", "SBAHN", 5, 30)]);
+    const b = buildConn([mkLeg("S2", "SBAHN", 15, 45)]);
+    const c = buildConn([mkLeg("S2", "SBAHN", 25, 70)]);
+    expect(pickBest([a, b, c], ctx({ mode: "start", latest: m(50), deadline: m(55) }))).toBe(b);
+  });
+  it("start: wenn nichts rechtzeitig ist, die früheste Ankunft", () => {
+    const a = buildConn([mkLeg("S2", "SBAHN", 5, 90)]);
+    const b = buildConn([mkLeg("S2", "SBAHN", 15, 80)]);
+    expect(pickBest([a, b], ctx({ mode: "start", latest: m(50), deadline: m(55) }))).toBe(b);
+  });
+  it("end: bevorzugt Fahrten nach dem regulären Schulende", () => {
+    const before = buildConn([mkLeg("S2", "SBAHN", 5, 20)]);
+    const after = buildConn([mkLeg("S2", "SBAHN", 35, 60)]);
+    expect(pickBest([before, after], ctx({ mode: "end", regular: m(30) }))).toBe(after);
+  });
+  it("ergänzte Fahrten (extra) nur als Notlösung", () => {
+    const main = buildConn([mkLeg("S2", "SBAHN", 5, 60)]);
+    const extra = Object.assign(buildConn([mkLeg("S2", "SBAHN", 5, 30)]), { extra: true });
+    expect(pickBest([main, extra], ctx({}))).toBe(main);
+    expect(pickBest([extra], ctx({}))).toBe(extra);
+  });
+  it("liefert null ohne Verbindungen", () => {
+    expect(pickBest([], ctx({}))).toBeNull();
+  });
+});
+
+describe("connStatus", () => {
+  const now = new Date();
+  const fresh = (dep: number, arr: number, o: Partial<import("../types").Leg> = {}) =>
+    buildConn([{ ...mkLeg("S2", "SBAHN", 0, 1), depPlan: new Date(+now + dep * 60000), arrPlan: new Date(+now + arr * 60000),
+      depReal: new Date(+now + dep * 60000), arrReal: new Date(+now + arr * 60000), dur: arr - dep, ...o }]);
+  const ctx: Ctx = { mode: "now", now };
+  it("Ausfall und gefährdeter Anschluss haben Vorrang", () => {
+    expect(connStatus(fresh(5, 20, { cancelled: true }), ctx)).toEqual({ cls: "bad", txt: "Ausfall" });
+    const risky = buildConn([mkLeg("S2", "SBAHN", 0, 10, { arrDelay: 8 }), mkLeg("708", "BUS", 15, 30)]);
+    expect(connStatus(risky, { mode: "now", now: m(-5) })).toEqual({ cls: "bad", txt: "Anschluss gefährdet" });
+  });
+  it("Modus start: zu spät und sehr knapp", () => {
+    const c = fresh(5, 60);
+    expect(connStatus(c, { mode: "start", now, latest: new Date(+now + 50 * 60000), deadline: new Date(+now + 55 * 60000) }).txt).toBe("zu spät");
+    expect(connStatus(c, { mode: "start", now, latest: new Date(+now + 50 * 60000), deadline: new Date(+now + 70 * 60000) }).txt).toBe("sehr knapp");
+  });
+  it("Umstieg knapp", () => {
+    const c = buildConn([mkLeg("S2", "SBAHN", 5, 10), mkLeg("708", "BUS", 11, 30)]);
+    expect(connStatus(c, { mode: "now", now: m(0) })).toEqual({ cls: "warn", txt: "Umstieg knapp" });
+  });
+  it("abgefahren, unterwegs, Fahrplan", () => {
+    expect(connStatus(fresh(-10, -2), ctx).txt).toBe("abgefahren");
+    expect(connStatus(fresh(-10, 20), ctx).txt).toBe("unterwegs");
+    expect(connStatus(fresh(5, 20, { rt: false }), ctx)).toEqual({ cls: "info", txt: "Fahrplan" });
+  });
+  it("Anschluss passt nur bei mindestens einem Umstieg", () => {
+    expect(connStatus(fresh(5, 20), ctx)).toEqual({ cls: "ok", txt: "" });
+    const two = buildConn([mkLeg("S2", "SBAHN", 5, 10), mkLeg("708", "BUS", 20, 30)]);
+    expect(connStatus(two, { mode: "now", now: m(0) })).toEqual({ cls: "ok", txt: "Anschluss passt" });
+  });
+});
