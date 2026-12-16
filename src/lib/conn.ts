@@ -2,8 +2,26 @@ import type { Conn, Ctx, Leg, Transfer } from "../types";
 import { addMin, diffMin } from "./format";
 import { dbDone, legCancelled } from "./db";
 
+/** Aufeinanderfolgende Fußwege (z. B. Ost → West → Bahnhof) zu einem Abschnitt zusammenfassen: Gesamtdauer, Ziel = letzter Halt */
+export function mergeWalks(legs: Leg[]): Leg[] {
+  const out: Leg[] = [];
+  for (const l of legs) {
+    const p = out[out.length - 1];
+    if (p && p.type === "PEDESTRIAN" && l.type === "PEDESTRIAN") {
+      out[out.length - 1] = {
+        ...p, to: l.to, toId: l.toId, toLL: l.toLL, toPlatform: l.toPlatform,
+        arrPlan: addMin(p.arrPlan, l.dur), arrReal: addMin(p.arrReal, l.dur), dur: p.dur + l.dur,
+        poly: p.poly && l.poly ? [...p.poly, ...l.poly] : p.poly || l.poly,
+        msgs: [...new Set([...p.msgs, ...l.msgs])]
+      };
+    } else out.push(l);
+  }
+  return out;
+}
+
 /** Verbindung aus fertigen Abschnitten zusammensetzen (auch für selbst gewählte Anschlüsse) */
-export function buildConn(legs: Leg[]): Conn {
+export function buildConn(rawLegs: Leg[]): Conn {
+  const legs = mergeWalks(rawLegs);
   const vehicles = legs.filter(l => l.type !== "PEDESTRIAN");
   // Umstiege prüfen: Abfahrt (real) des nächsten Fahrzeugs minus Ankunft (real) des vorherigen minus Fußweg
   const transfers: Transfer[] = [];

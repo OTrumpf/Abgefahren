@@ -26,6 +26,13 @@ describe("buildConn", () => {
     const c = buildConn([leg("S2", "SBAHN", 0, 10), leg("Fuß", "PEDESTRIAN", 10, 13), leg("708", "BUS", 16, 30)]);
     expect(c.transfers[0]).toMatchObject({ total: 6, walk: 3, real: 3 });
   });
+  it("fasst aufeinanderfolgende Fußwege zusammen", () => {
+    const c = buildConn([leg("728", "BUS", 0, 10), leg("Fuß", "PEDESTRIAN", 10, 13, { to: "West", toId: "w" }), leg("Fuß", "PEDESTRIAN", 13, 17, { from: "West", to: "Bf", toId: "bf" }), leg("RB16", "BAHN", 24, 40)]);
+    const walks = c.legs.filter(l => l.type === "PEDESTRIAN");
+    expect(walks).toHaveLength(1);
+    expect(walks[0]).toMatchObject({ dur: 7, to: "Bf", toId: "bf" });
+    expect(c.transfers[0]).toMatchObject({ total: 14, walk: 7, real: 7 });
+  });
   it("wählt die früheste Ankunft als beste Verbindung", () => {
     const a = buildConn([leg("S2", "SBAHN", 0, 40)]);
     const b = buildConn([leg("S2", "SBAHN", 10, 35)]);
