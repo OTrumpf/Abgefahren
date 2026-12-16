@@ -11,10 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Version prüfen (Minor muss gegenüber der Basis steigen)
+        run: node scripts/version.mjs check "origin/${{ github.base_ref }}"
       - run: npm ci
       - run: npm test
       - run: npm run build
