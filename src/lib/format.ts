@@ -41,4 +41,4 @@ export function shortName(name: string): string {
 }
 
 export const hm = (h: number, m: number) => `${h}:${p2(m)}`;
-export const minusTime = (h: number, m: number, d: number) => { const t = h * 60 + m - d; return hm(Math.floor(t / 60), ((t % 60) + 60) % 60); };
+export const minusTime = (h: number, m: number, d: number) => { const t = h * 60 + m - d; return hm((((Math.floor(t / 60)) % 24) + 24) % 24, ((t % 60) + 60) % 60); };

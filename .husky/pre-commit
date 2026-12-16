@@ -1,0 +1,3 @@
+# Lokale Schnellprüfung vor jedem Commit (dieselben Schritte wie in der CI, ohne Build).
+# Überspringen im Notfall: git commit --no-verify
+npm run typecheck && npm test

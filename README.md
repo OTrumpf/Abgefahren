@@ -13,11 +13,20 @@ Beim ersten Aufruf führt eine Einführung durch Zweck der App und alle Einstell
 ```sh
 npm ci
 npm run dev        # http://localhost:5173/Abgefahren/
-npm test           # Unit-Tests (Vitest)
+npm run typecheck  # TypeScript-Prüfung
+npm test           # Tests (Vitest, Testing Library); npm run test:watch zum Mitlaufen
+npm run test:coverage  # Tests mit Abdeckungsbericht
 npm run build      # Typprüfung + Produktions-Build nach dist/
 ```
 
 Die Live-Daten kommen direkt aus dem Browser von der MVG-Schnittstelle (`www.mvg.de/api/bgw-pt/v3`, CORS offen, inoffiziell, nur private Nutzung). Es werden keine Schlüssel im Repository gespeichert.
+
+## Tests und Qualitätssicherung
+
+- Tests liegen neben dem Code (`*.test.ts`/`*.test.tsx`), Hilfen in `src/test/`. Die Zeitzone ist auf `Europe/Berlin` festgelegt, Netzwerkzugriffe werden gemockt (kein Test spricht mit MVG oder DB).
+- Die CI (`.github/workflows/ci.yml`) prüft bei jedem Pull Request und jedem Push auf `main`: Versionsregel, Typprüfung, Tests mit Abdeckung und Build.
+- Lokal läuft vor jedem Commit ein Hook (husky): Typprüfung und Tests. Er wird bei `npm ci`/`npm install` eingerichtet; im Notfall überspringbar mit `git commit --no-verify`.
+- **Pflicht-Check einrichten:** GitHub → Settings → Branches → Branch protection rule für `main` → „Require status checks to pass before merging“ → Check `check` (Workflow „CI“) auswählen, dazu „Require branches to be up to date“. Dann lässt sich ein PR mit roten Tests nicht mehr mergen.
 
 ## Aufbau
 

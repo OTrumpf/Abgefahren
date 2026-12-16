@@ -18,3 +18,14 @@ describe("legDone", () => {
     expect(legDone(mk({ cancelled: true }), "dp", 5000)).toBeNull();
   });
 });
+
+describe("legDone: Randfälle", () => {
+  it("genau zur Abfahrtszeit gilt als abgefahren", () => {
+    expect(legDone(mk({}), "dp", 1000)).not.toBeNull();
+  });
+  it("nutzt die Echtzeit statt der Planzeit", () => {
+    const l = mk({ depReal: new Date(5000) });
+    expect(legDone(l, "dp", 3000)).toBeNull();
+    expect(legDone(l, "dp", 5000)?.t).toEqual(new Date(5000));
+  });
+});
