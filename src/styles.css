@@ -303,3 +303,8 @@ h1.title .tsel option{font:500 1rem var(--f-body);color:#000}
 .install-hint h2{font-size:1rem}
 .install-hint ol{margin:0;padding-left:1.25rem;display:flex;flex-direction:column;gap:4px}
 .install-hint .hint{margin:0}
+
+/* Hinweis „Neue Version verfügbar“ */
+.update-banner{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;background:var(--fg);color:var(--bg);font-size:.9rem}
+.update-banner button{font:inherit;font-weight:600;padding:6px 12px;border-radius:8px;border:0;background:var(--bg);color:var(--fg);cursor:pointer;white-space:nowrap}
+.update-banner button:disabled{opacity:.6}

@@ -7,6 +7,7 @@ import { dhidOf } from "./lib/dhid";
 import { geoAllowedBefore, startGeo } from "./lib/geoloc";
 import { Onboarding } from "./components/Onboarding";
 import { Impressum } from "./components/Impressum";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Board, ConnList, Hero } from "./components/Connections";
 import { Gantt } from "./components/Gantt";
@@ -24,6 +25,9 @@ export default function App() {
   const route = useRoute();
   const [engine, setEngine] = useState<Engine | null>(() => { const s = loadSettings(); return s ? new Engine(s) : null; });
 
+  return <><UpdateBanner />{content()}</>;
+
+  function content() {
   if (route === "impressum") return <Impressum onBack={goHome} />;
   if (!engine || route === "einfuehrung") {
     return <Onboarding initial={engine?.settings} onDone={s => {
@@ -33,6 +37,7 @@ export default function App() {
     }} />;
   }
   return <EngineContext.Provider value={engine}><Main /></EngineContext.Provider>;
+  }
 }
 
 function TitlePart({ s, kind }: { s: Snapshot; kind: "start" | "end" }) {

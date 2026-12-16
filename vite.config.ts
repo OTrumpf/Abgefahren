@@ -3,7 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 
-const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+const pkg = JSON.parse(readFileSync(new URL("./public/version.json", import.meta.url), "utf8"));
 
 // Die Seite wird unter https://<nutzer>.github.io/Abgefahren/ ausgeliefert, daher der Basispfad.
 export default defineConfig({

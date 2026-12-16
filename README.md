@@ -42,3 +42,7 @@ Die Live-Daten kommen direkt aus dem Browser von der MVG-Schnittstelle (`www.mvg
 ## Datenquellen
 
 MVG/MVV-Fahrplanauskunft, OpenStreetMap-Kacheln, [Open-Meteo](https://open-meteo.com) (Wetter), optional DB OpenBoards. Verspätungen sind Prognosen der Verkehrsunternehmen, alle Angaben ohne Gewähr. Näheres steht im Impressum der App.
+
+## Versionen
+
+Die aktuelle Version steht in `public/version.json`. Bei jedem PR wird sie mit `npm run bump` um eine Minor-Version erhöht; die CI prüft das. Die App zeigt bei einer neueren veröffentlichten Version einen Update-Button.
