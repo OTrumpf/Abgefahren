@@ -4,6 +4,7 @@ import { connStatus } from "../lib/conn";
 import { legCancelled } from "../lib/db";
 import { diffMin, fmt } from "../lib/format";
 import { colorVar, WalkIcon } from "./common";
+import { axisLabels } from "../lib/axis";
 import { termsOf } from "../lib/settings";
 import type { ModeId } from "../types";
 
@@ -56,11 +57,10 @@ export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best
 
   const grid: React.ReactNode[] = [];
   for (let t = Math.ceil(tMin / 300000) * 300000; t <= tMax; t += 300000) {
-    const d = new Date(t), major = d.getMinutes() % 15 === 0;
+    const major = new Date(t).getMinutes() % 15 === 0;
     grid.push(<line key={`l${t}`} x1={x(t)} x2={x(t)} y1={TOP - 8} y2={H - 18} stroke="var(--line)" strokeWidth={major ? 1.2 : 0.6} />);
-    if (major && (PX >= 4 || d.getMinutes() === 0 || d.getMinutes() === 30)) grid.push(<text key={`t${t}`} className="axis" x={x(t)} y={17} textAnchor="middle">{fmt(d)}</text>);
-    else if (d.getMinutes() % 5 === 0 && PX >= 4) grid.push(<text key={`t${t}`} className="axis minor" x={x(t)} y={17} textAnchor="middle">{String(d.getMinutes()).padStart(2, "0")}</text>);
   }
+  for (const l of axisLabels(tMin, tMax, PX, x)) grid.push(<text key={`t${l.t}`} className={l.minor ? "axis minor" : "axis"} x={x(l.t)} y={17} textAnchor="middle">{l.text}</text>);
   const accent = "color-mix(in srgb, var(--accent) 14%, transparent)";
   const rows = conns.map((c, i) => {
     const y = TOP + i * ROW_H;
