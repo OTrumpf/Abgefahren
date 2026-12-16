@@ -73,6 +73,8 @@ export function connStatus(c: Conn, ctx: Ctx): ConnStatus {
   if (c.tight) return { cls: "warn", txt: "Umstieg knapp" };
   if ((ctx.mode !== "start" && c.depReal < ctx.now) || dbDone(c.firstVehicle, "dp")) return { cls: "info", txt: c.arrReal > new Date() ? "unterwegs" : "abgefahren" };
   if (!c.anyRt) return { cls: "info", txt: "Fahrplan" };
+  // „Anschluss passt“ nur bei mindestens einem Umstieg zwischen Fahrzeugen (Fußweg am Ende zählt nicht)
+  if (!c.transfers.length) return { cls: "ok", txt: "" };
   return { cls: "ok", txt: "Anschluss passt" };
 }
 
