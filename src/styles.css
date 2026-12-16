@@ -297,3 +297,9 @@ h1.title .tsel option{font:500 1rem var(--f-body);color:#000}
 .gzoom{position:sticky;left:0;display:flex;gap:8px;justify-content:flex-end;padding:6px 10px 0}
 .gzoom button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:24px;font-weight:700;line-height:1;touch-action:manipulation}
 .gzoom button:disabled{opacity:.35}
+
+/* Hinweis „Als App installieren“ auf der Startseite */
+.install-hint{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.install-hint h2{font-size:1rem}
+.install-hint ol{margin:0;padding-left:1.25rem;display:flex;flex-direction:column;gap:4px}
+.install-hint .hint{margin:0}

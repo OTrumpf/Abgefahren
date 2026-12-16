@@ -3,6 +3,7 @@ import type { ModeId, Settings } from "../types";
 import { emptyDraft, termsOf } from "../lib/settings";
 import { stopTitle } from "../lib/format";
 import { getProvider } from "../providers";
+import { InstallHint } from "./InstallHint";
 import { Draft, ModeField, ProviderField, StopFields, TimeFields, draftToSettings, validateDraft } from "./Fields";
 
 const STEPS = 5;
@@ -64,6 +65,7 @@ export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void;
           </div>
           <p className="hint" style={{ textAlign: "center" }}>Tippe auf das, was zu dir passt. Das ist die Vorauswahl für die nächste Seite, du kannst sie dort ändern.</p>
           <p className="hint">In wenigen Schritten richtest du deinen Weg ein. Die Angaben bleiben nur auf diesem Gerät gespeichert.</p>
+          <InstallHint />
         </>}
 
         {step === 1 && <>
