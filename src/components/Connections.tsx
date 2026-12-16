@@ -33,7 +33,7 @@ function XPlan({ c, ti, xkey }: { c: Conn; ti: number; xkey: string }) {
     }}>
       <summary aria-label="Umsteigeplan ein- oder ausblenden">
         <span className={`pill ${t.status}`}>
-          <span>Umstiegszeit {t.total} min{t.total !== t.totalPlan ? ` (geplant ${t.totalPlan})` : ""}
+          <span>Umstiegszeit {t.total} min{t.total !== t.totalPlan ? (t.totalPlan < 0 ? " (planmäßig verpasst)" : ` (geplant ${t.totalPlan})`) : ""}
             {t.walk ? <>, davon <WalkIcon /> {t.walk} min · Puffer {t.real} min</> : null}</span>
           <svg className="caret" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 9.2a1 1 0 0 1 1.4-.1L12 12.6l4-3.5a1 1 0 1 1 1.3 1.5l-4.6 4a1 1 0 0 1-1.3 0l-4.6-4a1 1 0 0 1-.2-1.4z" /></svg>
         </span>
