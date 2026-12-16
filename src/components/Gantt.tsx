@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Conn, Ctx } from "../types";
 import { connStatus } from "../lib/conn";
 import { legCancelled } from "../lib/db";
@@ -7,11 +7,15 @@ import { colorVar, WalkIcon } from "./common";
 import { termsOf } from "../lib/settings";
 import type { ModeId } from "../types";
 
-const PX = 9;   // Pixel pro Minute
+const PX_MAX = 9;   // Pixel pro Minute bei maximaler Vergrößerung (bisherige Darstellung)
+const ZOOMS = [0.25, 0.35, 0.5, 0.7, 1];   // 1 = max. Vergrößerung
 const TOP = 34, ROW_H = 34;
 
 export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best: Conn | null; ctx: Ctx; mode: ModeId; viewKey: number }) {
   const scroll = useRef<HTMLDivElement>(null);
+  const [zi, setZi] = useState(ZOOMS.length - 1);
+  const PX = PX_MAX * ZOOMS[zi];
+  const pending = useRef<{ t: number; off: number } | null>(null);
   const terms = termsOf(mode);
   const now = new Date();
   let tMin = conns.length ? Math.min(...conns.map(c => Math.min(+c.depPlan, +c.depReal))) : 0;
@@ -27,6 +31,20 @@ export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best
   const W = Math.round((tMax - tMin) / 60000 * PX) + 56;
   const x = (t: number | Date) => 28 + (+t - tMin) / 60000 * PX;
 
+  // Zoom: Zeitpunkt in der Mitte der Ansicht beibehalten
+  const zoom = (d: number) => {
+    const sc = scroll.current, n = Math.min(ZOOMS.length - 1, Math.max(0, zi + d));
+    if (!sc || n === zi) return;
+    const off = sc.clientWidth / 2;
+    pending.current = { t: tMin + ((sc.scrollLeft + off - 28) / PX) * 60000, off };
+    setZi(n);
+  };
+  useLayoutEffect(() => {
+    const sc = scroll.current, p = pending.current;
+    if (sc && p) { sc.scrollLeft = Math.max(0, x(p.t) - p.off); pending.current = null; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zi]);
+
   // Beim Ansichtswechsel zur besten Verbindung scrollen, sonst die Stelle behalten
   useLayoutEffect(() => {
     const sc = scroll.current;
@@ -40,8 +58,8 @@ export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best
   for (let t = Math.ceil(tMin / 300000) * 300000; t <= tMax; t += 300000) {
     const d = new Date(t), major = d.getMinutes() % 15 === 0;
     grid.push(<line key={`l${t}`} x1={x(t)} x2={x(t)} y1={TOP - 8} y2={H - 18} stroke="var(--line)" strokeWidth={major ? 1.2 : 0.6} />);
-    if (major) grid.push(<text key={`t${t}`} className="axis" x={x(t)} y={17} textAnchor="middle">{fmt(d)}</text>);
-    else if (d.getMinutes() % 5 === 0) grid.push(<text key={`t${t}`} className="axis minor" x={x(t)} y={17} textAnchor="middle">{String(d.getMinutes()).padStart(2, "0")}</text>);
+    if (major && (PX >= 4 || d.getMinutes() === 0 || d.getMinutes() === 30)) grid.push(<text key={`t${t}`} className="axis" x={x(t)} y={17} textAnchor="middle">{fmt(d)}</text>);
+    else if (d.getMinutes() % 5 === 0 && PX >= 4) grid.push(<text key={`t${t}`} className="axis minor" x={x(t)} y={17} textAnchor="middle">{String(d.getMinutes()).padStart(2, "0")}</text>);
   }
   const accent = "color-mix(in srgb, var(--accent) 14%, transparent)";
   const rows = conns.map((c, i) => {
@@ -86,6 +104,10 @@ export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best
             })}
           </svg>
         </div>
+      </div>
+      <div className="gzoom">
+        <button type="button" onClick={() => zoom(-1)} disabled={zi === 0} aria-label="Zeitstrahl verkleinern">−</button>
+        <button type="button" onClick={() => zoom(1)} disabled={zi === ZOOMS.length - 1} aria-label="Zeitstrahl vergrößern">+</button>
       </div>
       <div className="ghint">Seitlich wischen, um den Zeitstrahl zu verschieben.</div>
       <div className="legend">
