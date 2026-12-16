@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Settings } from "../types";
+import type { ModeId, Settings } from "../types";
 import { emptyDraft, termsOf } from "../lib/settings";
 import { stopTitle } from "../lib/format";
 import { getProvider } from "../providers";
@@ -8,10 +8,17 @@ import { Draft, ModeField, ProviderField, StopFields, TimeFields, draftToSetting
 const STEPS = 5;
 const logo = `${import.meta.env.BASE_URL}icon.svg`;
 
+/** Auswahl auf der Startseite: legt die Art des Wegs und passende Vorgaben für die nächsten Seiten fest */
+const ROLES: { mode: ModeId; title: string; text: string; preset: Partial<Pick<Settings, "schoolStart" | "schoolEnd" | "startLead" | "endLead">> }[] = [
+  { mode: "schule", title: "Schüler", text: "Pünktlich zum Unterricht, auch wenn die S-Bahn wackelt, und wieder heim nach Schulschluss.", preset: { schoolStart: "08:00", schoolEnd: "13:00", startLead: 90, endLead: 15 } },
+  { mode: "pendeln", title: "Pendler", text: "Längere Fahrten mit mehreren Verkehrsmitteln: Anschlüsse im Blick, Alternativen mit einem Tipp.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15 } },
+  { mode: "arbeit", title: "Berufstätige", text: "Jeden Tag derselbe Weg, jeden Tag die passende Verbindung, ohne lange zu suchen.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15 } }
+];
+
 /** Einführung beim ersten Aufruf: Zweck der App, dann Schritt für Schritt durch die Einstellungen (ohne DB-Schlüssel) */
 export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void; initial?: Settings }) {
   const [step, setStep] = useState(0);
-  const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : emptyDraft());
+  const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : { ...emptyDraft(), ...ROLES[0].preset });
   const [err, setErr] = useState("");
   const set = (p: Partial<Draft>) => { setD(x => ({ ...x, ...p })); setErr(""); };
   const t = termsOf(d.mode);
@@ -46,13 +53,16 @@ export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void;
         {step === 0 && <>
           <img className="onb-logo" src={logo} alt="Abgefahren: ein neonfarbener Bus von vorn" />
           <h1 style={{ textAlign: "center" }}>Abgefahren</h1>
-          <p className="lead" style={{ textAlign: "center" }}>Dein Weg mit S-Bahn und Bus, live und auf einen Blick.</p>
+          <p className="lead" style={{ textAlign: "center" }}>Dein Weg mit S-Bahn, U-Bahn und Bus, live und auf einen Blick.</p>
           <p>Abgefahren zeigt dir die beste Verbindung für deinen täglichen Weg: Abfahrts- und Ankunftszeiten, aktuelle Verspätungen, Umstiege mit Fußweg und Puffer und die Frage, die wirklich zählt: <b>Erreiche ich meinen Anschluss noch?</b> Fällt eine Fahrt aus oder kommt die S-Bahn mal wieder zu spät, siehst du sofort die Alternativen.</p>
-          <ul className="onb-for">
-            <li><b>Schüler</b><span>Pünktlich zum Unterricht, auch wenn die S-Bahn wackelt, und wieder heim nach Schulschluss.</span></li>
-            <li><b>Pendler</b><span>Längere Fahrten mit mehreren Verkehrsmitteln: Anschlüsse im Blick, Alternativen mit einem Tipp.</span></li>
-            <li><b>Berufstätige</b><span>Jeden Tag derselbe Weg, jeden Tag die passende Verbindung, ohne lange zu suchen.</span></li>
-          </ul>
+          <div className="onb-for" role="group" aria-label="Ich bin">
+            {ROLES.map(r => (
+              <button key={r.mode} type="button" aria-pressed={d.mode === r.mode} onClick={() => set({ mode: r.mode, ...r.preset })}>
+                <b>{r.title}</b><span>{r.text}</span>
+              </button>
+            ))}
+          </div>
+          <p className="hint" style={{ textAlign: "center" }}>Tippe auf das, was zu dir passt. Das ist die Vorauswahl für die nächste Seite, du kannst sie dort ändern.</p>
           <p className="hint">In wenigen Schritten richtest du deinen Weg ein. Die Angaben bleiben nur auf diesem Gerät gespeichert.</p>
         </>}
 
