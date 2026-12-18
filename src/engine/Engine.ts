@@ -13,6 +13,7 @@ const ARRIVE_BUFFER = 5;   // Minuten vor Schulbeginn ankommen
 const LEAVE_BUFFER = 5;    // Minuten nach Schulende frühestens abfahren
 const REFRESH_MS = 60000;
 const MAX_WAIT = 60;       // längste Wartezeit an einem Umstieg in Minuten
+const EXTRA_WAIT_MS = 2500;
 const ROUTES_KEY = "abgefahren-routes";
 const WATCH_KEY = "abgefahren-watch";
 
@@ -285,6 +286,7 @@ export class Engine {
     const my = ++this.loadSeq;
     this.loading = true; this.setStatus("load", "Aktualisiere …"); this.notify();
     const { q, ctx, from } = this.plan();
+    this.prefetchSegments(ctx, from);   // Teilstrecken schon während der Hauptsuche laden (Ergebnis liegt im SEG_CACHE)
     try {
       const results = await Promise.allSettled(q.map(x => this.provider.routes(x)));
       if (my !== this.loadSeq) return;
@@ -313,9 +315,15 @@ export class Engine {
       const merge = (extra: Conn[]) => dropDetours([...conns, ...extra]).sort((a, b) => +a.depPlan - +b.depPlan);
       this.partial = false;
       const extraP = this.segmentExtras(ctx, conns, from).catch(e => { console.warn("Teilstrecken:", e); return [] as Conn[]; });
+      // Beim Auffrischen immer warten (sonst springt die Liste); beim Ansichtswechsel nur kurz, damit die direkte S-Bahn gleich mit erscheint
+      let early = false;
       if (!viewChanged) {
         conns = merge(await extraP);
         if (my !== this.loadSeq) return;
+      } else {
+        const got = await Promise.race([extraP, new Promise<null>(r => setTimeout(() => r(null), EXTRA_WAIT_MS))]);
+        if (my !== this.loadSeq) return;
+        if (got) { conns = merge(got); early = true; }
       }
       this.conns = dropDetours(conns); this.ctx = ctx; this.board = board; this.error = null; this.lastOk = new Date();
       this.loading = false;
@@ -327,6 +335,7 @@ export class Engine {
       if (viewChanged) extraP.then(extra => {
         if (my !== this.loadSeq) return;
         this.okStatus();
+        if (early) { if (dbConf()) dbCompare(this.conns, () => this.okStatus()).then(changed => { this.okStatus(); if (changed && my === this.loadSeq) this.emit(); }); return; }
         if (!extra.length) return;
         this.conns = merge(extra);
         this.rememberWatch(extra);
@@ -562,6 +571,14 @@ export class Engine {
       legs = [...legs, ...best.legs];
     }
     return legs;
+  }
+  /** Teilstrecken der zuletzt genutzten Wege vorab abfragen, parallel zur Hauptsuche; segment() merkt sich die Antworten */
+  private prefetchSegments(ctx: Ctx, from: string): void {
+    try {
+      const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
+      const last = ctx.mode === "start" ? ctx.latest! : addMin(start, 60);
+      this.waysFor([], this.destId).forEach(hubs => { this.segments(from, hubs, start, last).catch(() => { /* später erneut */ }); });
+    } catch { /* Vorabruf ist optional */ }
   }
   /** Fahrten ergänzen, die in der Suche über die ganze Strecke fehlen */
   private async segmentExtras(ctx: Ctx, conns: Conn[], from: string): Promise<Conn[]> {
