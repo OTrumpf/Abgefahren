@@ -120,3 +120,27 @@ export function connStatus(c: Conn, ctx: Ctx): ConnStatus {
 export const railP = (d: number, a: number, now: number) => a > d ? Math.min(1, Math.max(0, (now - d) / (a - d))) : (now >= a ? 1 : 0);
 /** Gemeldete Abfahrt: Punkt mindestens am Anfang; gemeldete Ankunft: Fahrt vollständig */
 export const railFix = (p: number, s: boolean, e: boolean) => e ? 1 : s ? Math.min(Math.max(p, .02), .98) : p;
+
+/**
+ * Echtzeit merken: Der Verbund liefert bei bereits abgefahrenen Fahrten teils keine Echtzeit mehr.
+ * Dann gilt die zuletzt bekannte Verspätung weiter, statt auf die Planzeit zurückzufallen.
+ */
+const rtKey = (l: Leg) => `${l.line}|${l.fromId || l.from}|${l.toId || l.to}|${+l.depPlan}`;
+export class RtMemory {
+  private m = new Map<string, { dep: number | null; arr: number | null }>();
+  apply(legs: Leg[]): Leg[] {
+    return legs.map(l => {
+      if (l.type === "PEDESTRIAN") return l;
+      const k = rtKey(l);
+      if (l.rt) {
+        this.m.set(k, { dep: l.depDelay, arr: l.arrDelay });
+        if (this.m.size > 500) this.m.delete(this.m.keys().next().value as string);
+        return l;
+      }
+      const e = this.m.get(k);
+      if (!e || l.cancelled) return l;
+      const depDelay = e.dep, arrDelay = e.arr ?? e.dep;
+      return { ...l, rt: true, depDelay, arrDelay, depReal: addMin(l.depPlan, depDelay || 0), arrReal: addMin(l.arrPlan, arrDelay || 0) };
+    });
+  }
+}
