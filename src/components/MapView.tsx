@@ -32,7 +32,7 @@ function drawVehicleNear(l: Leg, atEnd: boolean, group: L.LayerGroup, bounds: La
     const p = pointAlong(pts, m, atEnd);
     if (!p) return;
     L.marker(p.pos, { icon: arrowIcon(col, p.brg), keyboard: false, title: `${l.line} Richtung ${l.dest}` }).addTo(group);
-    if (i === 0) bounds.push(p.pos);
+    if (i <= 1) bounds.push(p.pos);   // 70 m und 250 m: beide Linien ragen sichtbar aus dem Umstiegsbereich
   });
 }
 
@@ -81,7 +81,7 @@ function drawConn(c: Conn, group: L.LayerGroup): LatLng[] {
   return bounds;
 }
 
-interface MapState { map: L.Map; group: L.LayerGroup; geoGroup: L.LayerGroup; fitted: boolean; btn: HTMLButtonElement | null }
+interface MapState { map: L.Map; group: L.LayerGroup; geoGroup: L.LayerGroup; fitted: boolean; btn: HTMLButtonElement | null; fitting?: boolean; fit?: () => void; bounds: LatLng[]; maxZoom: number; touched: boolean }
 
 function drawGeo(m: MapState) {
   m.geoGroup.clearLayers();
@@ -100,9 +100,16 @@ export function MapView({ conn, transferIdx }: { conn: Conn; transferIdx?: numbe
 
   useEffect(() => {
     if (!el.current) return;
-    const map = L.map(el.current, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomControl: true, attributionControl: true } as L.MapOptions);
+    const map = L.map(el.current, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomControl: true, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false } as L.MapOptions);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 18, attribution: "© OpenStreetMap-Mitwirkende" }).addTo(map);
-    const s: MapState = { map, group: L.layerGroup().addTo(map), geoGroup: L.layerGroup().addTo(map), fitted: false, btn: null };
+    const s: MapState = { map, group: L.layerGroup().addTo(map), geoGroup: L.layerGroup().addTo(map), fitted: false, btn: null, bounds: [], maxZoom: 15, touched: false };
+    // Nach Zoomen/Verschieben durch die Person nicht mehr automatisch einpassen
+    map.on("zoomstart movestart", () => { if (!s.fitting) s.touched = true; });
+    const fit = () => { if (s.touched || !s.bounds.length) return; s.fitting = true; s.map.invalidateSize(); s.map.fitBounds(L.latLngBounds(s.bounds), { padding: [28, 28], maxZoom: s.maxZoom, animate: false }); s.fitting = false; s.fitted = true; };
+    s.fit = fit;
+    // Größe ändert sich (Aufklappen, Drehen, Layout): Ausschnitt neu einpassen, damit beide Linien im Bild bleiben
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => fit()) : null;
+    ro?.observe(el.current);
     const Ctl = L.Control.extend({
       options: { position: "topright" },
       onAdd(m: L.Map) {
@@ -117,7 +124,7 @@ export function MapView({ conn, transferIdx }: { conn: Conn; transferIdx?: numbe
     });
     new Ctl().addTo(map);
     st.current = s;
-    return () => { map.remove(); st.current = null; };
+    return () => { ro?.disconnect(); map.remove(); st.current = null; };
   }, []);
 
   useEffect(() => {
@@ -126,10 +133,8 @@ export function MapView({ conn, transferIdx }: { conn: Conn; transferIdx?: numbe
     s.group.clearLayers();
     const t = transferIdx != null ? conn.transfers[transferIdx] : undefined;
     const b = t ? drawTransfer(conn, t, s.group) : drawConn(conn, s.group);
-    const id = window.setTimeout(() => {
-      s.map.invalidateSize();
-      if (!s.fitted && b.length) { s.map.fitBounds(L.latLngBounds(b), { padding: [28, 28], maxZoom: t ? 18 : 15 }); s.fitted = true; }
-    }, 0);
+    s.bounds = b; s.maxZoom = t ? 17 : 15;
+    const id = window.setTimeout(() => { if (!s.fitted) s.fit?.(); else s.map.invalidateSize(); }, 0);
     return () => clearTimeout(id);
   }, [conn, transferIdx]);
 
