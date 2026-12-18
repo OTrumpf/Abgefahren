@@ -2,7 +2,7 @@ import type { Conn, Ctx, Departure, Dir, GoneEntry, Leg, Settings, Stop, When } 
 import type { RouteQuery, TransitProvider } from "../providers/types";
 import { getProvider } from "../providers";
 import { addMin, atTime, diffMin, fmt, isWeekday, nextSchoolDay } from "../lib/format";
-import { buildConn, pickBest } from "../lib/conn";
+import { buildConn, dropDetours, pickBest } from "../lib/conn";
 import { configureDb, dbBoard, dbCancelled, dbCompare, dbConf, dbState, boardIndex, lineKey, nameMatch, resetDb } from "../lib/db";
 import { dhidOf } from "../lib/dhid";
 import { pathMeters } from "../lib/geo";
@@ -310,14 +310,14 @@ export class Engine {
       const viewChanged = !this.ctx || this.ctx.mode !== ctx.mode || this.renderedDir !== this.dir;
       if (viewChanged) this.pickSig = null;
       // Aus Teilstrecken ergänzte Fahrten: beim Ansichtswechsel nachreichen, beim Auffrischen gleich mitnehmen (sonst springt die Liste)
-      const merge = (extra: Conn[]) => [...conns, ...extra].sort((a, b) => +a.depPlan - +b.depPlan);
+      const merge = (extra: Conn[]) => dropDetours([...conns, ...extra]).sort((a, b) => +a.depPlan - +b.depPlan);
       this.partial = false;
       const extraP = this.segmentExtras(ctx, conns, from).catch(e => { console.warn("Teilstrecken:", e); return [] as Conn[]; });
       if (!viewChanged) {
         conns = merge(await extraP);
         if (my !== this.loadSeq) return;
       }
-      this.conns = conns; this.ctx = ctx; this.board = board; this.error = null; this.lastOk = new Date();
+      this.conns = dropDetours(conns); this.ctx = ctx; this.board = board; this.error = null; this.lastOk = new Date();
       this.loading = false;
       if (viewChanged) this.cancelledList = [];
       this.rememberWatch(conns);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Leg } from "../types";
-import { buildConn, pickBest, railFix, railP } from "./conn";
+import { buildConn, dropDetours, pickBest, railFix, railP } from "./conn";
 import { decodePolyline, pathMeters } from "./geo";
 
 const T0 = new Date("2026-12-14T06:00:00Z");
@@ -180,5 +180,23 @@ describe("connStatus", () => {
     expect(connStatus(fresh(5, 20), ctx)).toEqual({ cls: "ok", txt: "" });
     const two = buildConn([mkLeg("S2", "SBAHN", 5, 10), mkLeg("708", "BUS", 20, 30)]);
     expect(connStatus(two, { mode: "now", now: m(0) })).toEqual({ cls: "ok", txt: "Anschluss passt" });
+  });
+});
+
+describe("dropDetours", () => {
+  const bf = { fromId: "de:09174:6800", from: "Dachau Bahnhof" }, stadt = { fromId: "de:09174:6801", from: "Dachau Stadt" };
+  const s2Stadt = () => leg("S2", "SBAHN", 29, 44, { ...stadt, toId: "mi", dest: "Altomünster" });
+  const s2Bf = () => leg("S2", "SBAHN", 27, 44, { ...bf, toId: "mi", dest: "Altomünster" });
+  const bus708 = () => leg("708V", "REGIONAL_BUS", 50, 70, { fromId: "mi", toId: "z" });
+  it("entfernt Bus zum nächsten Halt, wenn dieselbe S-Bahn schon am Start hält", () => {
+    const umweg = buildConn([leg("722", "BUS", 0, 16, { ...bf, toId: stadt.fromId }), s2Stadt(), bus708()]);
+    const direkt = buildConn([s2Bf(), bus708()]);
+    expect(dropDetours([umweg, direkt])).toEqual([direkt]);
+  });
+  it("behält Umstiege ohne direkte Variante und echte Alternativen", () => {
+    const umweg = buildConn([leg("722", "BUS", 0, 16, { ...bf, toId: stadt.fromId }), s2Stadt(), bus708()]);
+    const andere = buildConn([leg("S2", "SBAHN", 47, 64, { ...bf, toId: "mi", dest: "Altomünster" }), bus708()]);
+    expect(dropDetours([umweg, andere])).toHaveLength(2);
+    expect(dropDetours([umweg])).toEqual([umweg]);
   });
 });
