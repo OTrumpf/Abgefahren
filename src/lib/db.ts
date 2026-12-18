@@ -2,7 +2,7 @@
 // POST /departures bzw. /arrivals mit den DHIDs der Haltestellen. Antwort: departures[]/arrivals[] mit timeSchedule (Soll),
 // time (beste Zeit), cancelled, transport.line.name, journeyInfo.destination.
 import type { Conn, Leg, Settings } from "../types";
-import { diffMin, isoLocal } from "./format";
+import { isoLocal } from "./format";
 import { dhidOf } from "./dhid";
 
 const DB_API = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1";
@@ -169,16 +169,19 @@ export const legCancelled = (l: Leg): boolean => l.cancelled || (l.type === "SBA
 /** Laut DB gemeldete Abfahrt/Ankunft (nur S-Bahn mit DB-Vergleich); null, wenn nicht gemeldet */
 export const dbDone = (l: Leg, kind: Kind): Date | null => { if (l.type !== "SBAHN") return null; const e = dbFor(l, kind); return e && e.done && !e.cancelled ? e.real : null; };
 
+/** Abweichung nur, wenn die angezeigte Minute (Sekunden abgeschnitten) eine andere ist */
+const minDiffers = (a: Date, b: Date): boolean => Math.floor(+a / 60000) !== Math.floor(+b / 60000);
+
 /** Abweichende DB-Angabe: Text für das Etikett oder null */
 export function dbDiffText(e: DbEntry | null | undefined, mvvReal: Date, mvvCancelled: boolean, fmtTime: (d: Date) => string): string | null {
   if (!e) return null;
   if (e.cancelled && !mvvCancelled) return "DB fällt aus";
-  if (!e.cancelled && Math.abs(diffMin(e.real, mvvReal)) >= 1) return `DB ${fmtTime(e.real)}`;
+  if (!e.cancelled && minDiffers(e.real, mvvReal)) return `DB ${fmtTime(e.real)}`;
   return null;
 }
 const same = (e: DbEntry | null | undefined, real: Date, canc: boolean) => {
   if (!e) return false;
-  return (e.cancelled && !canc) || (!e.cancelled && Math.abs(diffMin(e.real, real)) >= 1);
+  return (e.cancelled && !canc) || (!e.cancelled && minDiffers(e.real, real));
 };
 export const connDbDiffers = (c: Conn): boolean => c.vehicles.some(l => l.type === "SBAHN" && (same(dbFor(l, "dp"), l.depReal, l.cancelled) || same(dbFor(l, "ar"), l.arrReal, l.cancelled)));
 
