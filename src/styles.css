@@ -55,7 +55,7 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;
 .chip.PEDESTRIAN{background:transparent;color:var(--muted);border:1px dashed var(--walk);font-weight:600;font-size:.85rem}
 .delay{font-weight:700;font-size:.85em}
 .delay.ok{color:var(--ok)} .delay.late{color:var(--warn)} .delay.bad{color:var(--bad)} .delay.none{color:var(--muted);font-weight:500}
-.delay.done{color:var(--fg);font-weight:600;white-space:nowrap}
+.delay.done{color:var(--fg);font-weight:600;white-space:nowrap;font-size:.85rem}
 .delay.done::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--ok);margin-right:.35em;vertical-align:.05em}
 .plan{color:var(--muted);text-decoration:line-through;font-weight:500;font-size:.8em;margin-left:3px}
 .pill{display:inline-block;font:700 .72rem var(--f-body);letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px}
