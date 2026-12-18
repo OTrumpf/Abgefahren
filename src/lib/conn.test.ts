@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Leg } from "../types";
-import { buildConn, dropDetours, pickBest, railFix, railP } from "./conn";
+import { buildConn, dropDetours, pickBest, railFix, railP, walkingNow } from "./conn";
 import { decodePolyline, pathMeters } from "./geo";
 
 const T0 = new Date("2026-12-14T06:00:00Z");
@@ -198,5 +198,21 @@ describe("dropDetours", () => {
     const andere = buildConn([leg("S2", "SBAHN", 47, 64, { ...bf, toId: "mi", dest: "Altomünster" }), bus708()]);
     expect(dropDetours([umweg, andere])).toHaveLength(2);
     expect(dropDetours([umweg])).toEqual([umweg]);
+  });
+});
+
+describe("inTransfer / walkingNow", () => {
+  const leg = (type: string, dep: number, arr: number) => ({ type, cancelled: false, depReal: new Date(dep), arrReal: new Date(arr) }) as never;
+  const c = { legs: [leg("BUS", 0, 1000), leg("PEDESTRIAN", 1000, 1180), leg("SBAHN", 2000, 3000)],
+    transfers: [{ afterIdx: 0, toIdx: 2, walk: 3 }] } as never;
+  it("aktiv zwischen Ankunft und nächster Abfahrt", () => {
+    expect(walkingNow(c, 500)).toBe(false);
+    expect(walkingNow(c, 1000)).toBe(true);
+    expect(walkingNow(c, 1999)).toBe(true);
+    expect(walkingNow(c, 2000)).toBe(false);
+  });
+  it("nicht bei Umstieg ohne Fußweg", () => {
+    const c2 = { ...(c as object), transfers: [{ afterIdx: 0, toIdx: 2, walk: 0 }] } as never;
+    expect(walkingNow(c2, 1500)).toBe(false);
   });
 });
