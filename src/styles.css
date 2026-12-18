@@ -160,7 +160,7 @@ dialog.settings::backdrop{background:rgba(0,0,0,.4)}
 .settings .hint{font-size:.8rem;color:var(--muted)}
 .settings form{max-height:calc(100dvh - 24px);overflow-y:auto}
 .stabs{display:flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:3px}
-.stabs button{flex:1;border:0;background:transparent;color:var(--fg);font:600 .9rem var(--f-body);padding:8px 4px;border-radius:8px;cursor:pointer;min-width:0;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;line-height:1.2}
+.stabs button{flex:1;border:0;background:transparent;color:var(--fg);font:600 clamp(.74rem,3.6vw,.9rem) var(--f-body);padding:8px 4px;border-radius:8px;cursor:pointer;min-width:0;hyphens:none;-webkit-hyphens:none;overflow-wrap:normal;word-break:normal;line-height:1.2}
 .stabs button[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .stabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .spanel{display:flex;flex-direction:column;gap:14px}
@@ -215,7 +215,7 @@ h1.title .tsel option{font:500 1rem var(--f-body);color:#000}
 .locbtn.wait svg{animation:spin 1s linear infinite}
 .maplegend s{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--me);border:2px solid #fff;box-shadow:0 0 0 1px var(--me);margin-right:5px;vertical-align:-1px;text-decoration:none}
 .tabs{display:flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:3px;margin-top:4px}
-.tabs button{flex:1;border:0;background:transparent;color:var(--fg);font:600 .9rem var(--f-body);padding:9px 4px;border-radius:8px;cursor:pointer;min-width:0;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere;line-height:1.2}
+.tabs button{flex:1;border:0;background:transparent;color:var(--fg);font:600 clamp(.74rem,3.6vw,.9rem) var(--f-body);padding:9px 4px;border-radius:8px;cursor:pointer;min-width:0;hyphens:none;-webkit-hyphens:none;overflow-wrap:normal;word-break:normal;line-height:1.2}
 .tabs button[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tabpanel{display:flex;flex-direction:column;gap:22px}
