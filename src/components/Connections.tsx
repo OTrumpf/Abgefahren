@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { Conn, Ctx, GoneEntry, Leg } from "../types";
 import type { AltMenu, View } from "../engine/Engine";
 import { useEngine } from "../engine/context";
-import { connStatus, railFix, railP } from "../lib/conn";
+import { connStatus, inTransfer, railFix, railP, walkingNow } from "../lib/conn";
 import { connDbDiffers, dbDone, legCancelled } from "../lib/db";
 import { diffMin, fmt, sameDay, shortName } from "../lib/format";
 import { Chip, colorVar, DateTag, DbTag, Delay, Done, TimeView, useTick, WalkIcon, Wx } from "./common";
@@ -24,6 +24,8 @@ function Rail({ l }: { l: Leg }) {
 
 function XPlan({ c, ti, xkey }: { c: Conn; ti: number; xkey: string }) {
   const t = c.transfers[ti];
+  useTick();
+  const walking = t.walk > 0 && inTransfer(c, t, Date.now());
   const [open, setOpen] = useState(OPEN_X.has(xkey));
   return (
     <details className="xplan" open={open} onToggle={e => {
@@ -34,7 +36,7 @@ function XPlan({ c, ti, xkey }: { c: Conn; ti: number; xkey: string }) {
       <summary aria-label="Umsteigeplan ein- oder ausblenden">
         <span className={`pill ${t.status}`}>
           <span>Umstiegszeit {t.total} min{t.total !== t.totalPlan ? (t.totalPlan < 0 ? " (planmäßig verpasst)" : ` (geplant ${t.totalPlan})`) : ""}
-            {t.walk ? <>, davon <WalkIcon /> {t.walk} min · Puffer {t.real} min</> : null}</span>
+            {t.walk ? <>, davon <WalkIcon walking={walking} /> {t.walk} min · Puffer {t.real} min</> : null}</span>
           <svg className="caret" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 9.2a1 1 0 0 1 1.4-.1L12 12.6l4-3.5a1 1 0 1 1 1.3 1.5l-4.6 4a1 1 0 0 1-1.3 0l-4.6-4a1 1 0 0 1-.2-1.4z" /></svg>
         </span>
       </summary>
@@ -66,7 +68,10 @@ function AltSelect({ v, ti, hero }: { v: View; ti: number; hero: boolean }) {
 }
 
 function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
+  useTick();
   const c = v.conn;
+  const now = Date.now();
+  const walkingAt = (i: number) => c.transfers.some(x => x.afterIdx < i && i < x.toIdx && inTransfer(c, x, now));
   // Wetter nur in der Karte der besten Verbindung: an jeder Abfahrtsstation zur Abfahrt, am Ziel zur Ankunft
   const wx = role === "hero";
   const lastV = c.vehicles[c.vehicles.length - 1];
@@ -82,7 +87,7 @@ function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
           <Rail l={l} />
           <div className="txt">
             {walk
-              ? <div className="dir"><WalkIcon /> {l.dur} min nach {l.to}</div>
+              ? <div className="dir"><WalkIcon walking={walkingAt(i)} /> {l.dur} min nach {l.to}</div>
               : <>
                 <div>
                   <span className="stn">{l.from}</span>
@@ -108,6 +113,7 @@ function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
 }
 
 function ConnHead({ c, ctx, isBest }: { c: Conn; ctx: Ctx; isBest: boolean }) {
+  useTick();
   const st = connStatus(c, ctx);
   return <>
     <div className="times">
@@ -119,7 +125,7 @@ function ConnHead({ c, ctx, isBest }: { c: Conn; ctx: Ctx; isBest: boolean }) {
       {c.custom && <span className="pill info">Eigene Auswahl</span>}
       {st.txt && <span className={`pill ${st.cls}`}>{st.txt}</span>}
       {connDbDiffers(c) && <span className="pill warn" title="Die DB meldet für die S-Bahn eine andere Zeit als der Verbund">DB weicht ab</span>}
-      {c.legs.map((l, i) => <Chip key={i} type={l.type} line={l.line} dur={l.dur} />)}
+      {c.legs.map((l, i) => <Chip key={i} type={l.type} line={l.line} dur={l.dur} walking={l.type === "PEDESTRIAN" && walkingNow(c, Date.now())} />)}
       <span className="sub">über {shortName(c.via)}</span>
     </div>
   </>;

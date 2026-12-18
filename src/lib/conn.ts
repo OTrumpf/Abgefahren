@@ -117,6 +117,14 @@ export function connStatus(c: Conn, ctx: Ctx): ConnStatus {
 }
 
 /** Fortschritt einer Fahrt: 0 = noch nicht abgefahren, 1 = angekommen */
+/** Ist man gerade im Umstieg? Zwischen Ankunft des vorherigen und Abfahrt des nächsten Fahrzeugs (Echtzeit). */
+export function inTransfer(c: Conn, t: Transfer, now: number): boolean {
+  const a = c.legs[t.afterIdx], b = c.legs[t.toIdx];
+  if (!a || !b || a.cancelled || b.cancelled) return false;
+  return now >= +a.arrReal && now < +b.depReal;
+}
+export const walkingNow = (c: Conn, now: number) => c.transfers.some(t => t.walk > 0 && inTransfer(c, t, now));
+
 export const railP = (d: number, a: number, now: number) => a > d ? Math.min(1, Math.max(0, (now - d) / (a - d))) : (now >= a ? 1 : 0);
 /** Gemeldete Abfahrt: Punkt mindestens am Anfang; gemeldete Ankunft: Fahrt vollständig */
 export const railFix = (p: number, s: boolean, e: boolean) => e ? 1 : s ? Math.min(Math.max(p, .02), .98) : p;
