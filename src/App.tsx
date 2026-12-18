@@ -44,7 +44,7 @@ function TitlePart({ s, kind }: { s: Snapshot; kind: "start" | "end" }) {
   const engine = useEngine();
   const list = kind === "start" ? s.settings.startStops : s.settings.endStops;
   const idx = kind === "start" ? s.settings.startIdx : s.settings.endIdx;
-  if (list.length < 2) return <>{stopTitle(list[0].name)}</>;
+  if (list.length < 2) return <span className="tsel tsel-static">{stopTitle(list[0].name)}</span>;
   return (
     <select className="tsel" aria-label={kind === "start" ? "Start wählen" : "Ziel wählen"} value={idx} onChange={e => engine.pickEndpoint(kind, +e.target.value)}>
       {list.map((x, i) => <option key={x.id} value={i}>{stopTitle(x.name)}</option>)}
