@@ -187,9 +187,9 @@ export class Engine {
   private okStatus(): void {
     if (!this.lastOk) return;
     const c = dbConf();
-    const db = !c ? "" : dbState.status === "ok" ? " · DB abgeglichen"
-      : dbState.status === "err" ? ([401, 403].includes(dbState.lastErr?.status ?? 0) ? " · DB-Zugang abgelehnt (Zahnrad)" : " · DB-Abgleich fehlgeschlagen")
-      : dbState.status === "load" ? " · DB-Abgleich …" : "";
+    const db = !c ? "" : dbState.status === "ok" ? " · DB\u00A0abgeglichen"
+      : dbState.status === "err" ? ([401, 403].includes(dbState.lastErr?.status ?? 0) ? " · DB-Zugang\u00A0abgelehnt\u00A0(Zahnrad)" : " · DB-Abgleich\u00A0fehlgeschlagen")
+      : dbState.status === "load" ? " · DB-Abgleich\u00A0…" : "";
     this.setStatus("ok", "Stand " + fmt(this.lastOk) + (this.conns.some(c => c.anyRt) ? " · mit Echtzeit" : " · nur Fahrplan") + db + (this.partial ? " · nicht alle Fahrten geladen" : ""));
     this.notify();
   }

@@ -7,14 +7,14 @@ import type { LatLng } from "../types";
 
 // Fußgänger-Symbol (Material Icons, Apache 2.0)
 const WALK_PATH = "M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7";
-export const WalkIcon = () => <svg className="wi" viewBox="0 0 24 24" role="img" aria-label="Fußweg"><title>Fußweg</title><path d={WALK_PATH} /></svg>;
+export const WalkIcon = ({ walking }: { walking?: boolean }) => <svg className={walking ? "wi walking" : "wi"} viewBox="0 0 24 24" role="img" aria-label="Fußweg"><title>Fußweg</title><path d={WALK_PATH} /></svg>;
 /** Als Text für Leaflet-Tooltips */
 export const WALK_SVG = `<svg class="wi" viewBox="0 0 24 24" role="img" aria-label="Fußweg"><title>Fußweg</title><path d="${WALK_PATH}"/></svg>`;
 
 export const colorVar = (t: string) => t === "SBAHN" ? "var(--s2)" : (t === "BUS" || t === "REGIONAL_BUS") ? "var(--bus)" : t === "PEDESTRIAN" ? "var(--walk)" : "var(--muted)";
 
-export function Chip({ type, line, dur }: { type: string; line: string; dur?: number }) {
-  if (type === "PEDESTRIAN") return <span className="chip PEDESTRIAN"><WalkIcon />{dur} min</span>;
+export function Chip({ type, line, dur, walking }: { type: string; line: string; dur?: number; walking?: boolean }) {
+  if (type === "PEDESTRIAN") return <span className="chip PEDESTRIAN"><WalkIcon walking={walking} />{dur} min</span>;
   const cls = ["SBAHN", "BUS", "REGIONAL_BUS"].includes(type) ? type : "other";
   return <span className={`chip ${cls}`}>{line}</span>;
 }
