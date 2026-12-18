@@ -60,6 +60,26 @@ export function buildConn(rawLegs: Leg[]): Conn {
   };
 }
 
+/** Dieselbe Fahrt eines Fahrzeugs: gleiche Linie, Richtung, Ziel-Halt und Ankunft (der Einstieg kann abweichen) */
+const sameRide = (a: Leg, b: Leg) => a.line === b.line && a.dest === b.dest && a.toId === b.toId && +a.arrPlan === +b.arrPlan;
+
+/**
+ * Umwege entfernen: Eine Verbindung, die erst mit einem Fahrzeug zu einem anderen Halt fährt und dort in dieselbe
+ * Fahrt steigt, die auch am Startpunkt hält (z. B. Bus Dachau Bahnhof → Dachau Stadt, dann S2 ab Dachau Stadt, obwohl
+ * dieselbe S2 schon in Dachau Bahnhof hält), ist sinnlos – die direkte Variante kommt gleich schnell ans Ziel.
+ */
+export function dropDetours(conns: Conn[]): Conn[] {
+  const isDetour = (a: Conn) => {
+    if (a.vehicles.length < 2) return false;
+    const [v0, v1, ...tail] = a.vehicles;
+    return conns.some(b => b !== a && b.vehicles.length === a.vehicles.length - 1 && !b.cancelled
+      && b.vehicles[0].fromId === v0.fromId && b.vehicles[0].fromId != null
+      && sameRide(b.vehicles[0], v1) && +b.vehicles[0].depPlan >= +v0.depPlan
+      && tail.every((t, i) => sameRide(b.vehicles[i + 1], t)));
+  };
+  return conns.filter(c => !isDetour(c));
+}
+
 /** Auswahl der besten Verbindung */
 export function pickBest(conns: Conn[], ctx: Ctx): Conn | null {
   const usable = conns.filter(c => !c.cancelled && !c.risky);
