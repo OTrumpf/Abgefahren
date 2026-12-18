@@ -100,7 +100,7 @@ export function MapView({ conn, transferIdx }: { conn: Conn; transferIdx?: numbe
 
   useEffect(() => {
     if (!el.current) return;
-    const map = L.map(el.current, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomControl: true, attributionControl: true } as L.MapOptions);
+    const map = L.map(el.current, { scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false, zoomControl: true, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false } as L.MapOptions);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 18, attribution: "© OpenStreetMap-Mitwirkende" }).addTo(map);
     const s: MapState = { map, group: L.layerGroup().addTo(map), geoGroup: L.layerGroup().addTo(map), fitted: false, btn: null, bounds: [], maxZoom: 15, touched: false };
     // Nach Zoomen/Verschieben durch die Person nicht mehr automatisch einpassen
