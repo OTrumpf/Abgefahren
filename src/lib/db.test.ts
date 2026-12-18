@@ -121,6 +121,13 @@ describe("dbBoard und dbCompare (Netz gemockt)", () => {
     expect(connDbDiffers(c)).toBe(true);
     expect(await dbCompare([c])).toBe(false);   // gleiche Antwort: keine Änderung
   });
+  it("gleiche angezeigte Minute (nur Sekunden verschieden) gilt nicht als Abweichung", () => {
+    const base = new Date("2026-12-18T07:17:00");
+    const e = { plan: base, real: new Date(+base + 50000), cancelled: false, done: false };
+    expect(dbDiffText(e, base, false, d => d.toISOString())).toBeNull();
+    const e2 = { ...e, real: new Date(+base + 60000) };
+    expect(dbDiffText(e2, base, false, () => "07:18")).toBe("DB 07:18");
+  });
   it("dbCompare setzt den Status auf err, wenn alle Abfragen scheitern", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("blockiert"));
     vi.spyOn(console, "warn").mockImplementation(() => {});
