@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Leg } from "../types";
-import { buildConn, dropDetours, pickBest, railFix, railP } from "./conn";
+import { buildConn, dropDetours, pickBest, railFix, railP, RtMemory, walkingNow } from "./conn";
 import { decodePolyline, pathMeters } from "./geo";
 
 const T0 = new Date("2026-12-14T06:00:00Z");
@@ -198,5 +198,39 @@ describe("dropDetours", () => {
     const andere = buildConn([leg("S2", "SBAHN", 47, 64, { ...bf, toId: "mi", dest: "Altomünster" }), bus708()]);
     expect(dropDetours([umweg, andere])).toHaveLength(2);
     expect(dropDetours([umweg])).toEqual([umweg]);
+  });
+});
+
+describe("RtMemory", () => {
+  it("behält die zuletzt bekannte Echtzeit, wenn sie in der nächsten Antwort fehlt", () => {
+    const mem = new RtMemory();
+    const late = leg("S2", "SBAHN", 0, 10, { rt: true, depDelay: 5, arrDelay: 5, depReal: new Date(+T0 + 5 * 60000), arrReal: new Date(+T0 + 15 * 60000) });
+    mem.apply([late]);
+    const plain = leg("S2", "SBAHN", 0, 10, { rt: false, depDelay: null, arrDelay: null });
+    const [r] = mem.apply([plain]);
+    expect(r.rt).toBe(true);
+    expect(r.depDelay).toBe(5);
+    expect(+r.depReal).toBe(+T0 + 5 * 60000);
+    expect(+r.arrReal).toBe(+T0 + 15 * 60000);
+  });
+  it("lässt Fahrten ohne bekannte Echtzeit unverändert", () => {
+    const l = leg("S2", "SBAHN", 0, 10, { rt: false });
+    expect(new RtMemory().apply([l])[0]).toBe(l);
+  });
+});
+
+describe("inTransfer / walkingNow", () => {
+  const leg = (type: string, dep: number, arr: number) => ({ type, cancelled: false, depReal: new Date(dep), arrReal: new Date(arr) }) as never;
+  const c = { legs: [leg("BUS", 0, 1000), leg("PEDESTRIAN", 1000, 1180), leg("SBAHN", 2000, 3000)],
+    transfers: [{ afterIdx: 0, toIdx: 2, walk: 3 }] } as never;
+  it("aktiv zwischen Ankunft und nächster Abfahrt", () => {
+    expect(walkingNow(c, 500)).toBe(false);
+    expect(walkingNow(c, 1000)).toBe(true);
+    expect(walkingNow(c, 1999)).toBe(true);
+    expect(walkingNow(c, 2000)).toBe(false);
+  });
+  it("nicht bei Umstieg ohne Fußweg", () => {
+    const c2 = { ...(c as object), transfers: [{ afterIdx: 0, toIdx: 2, walk: 0 }] } as never;
+    expect(walkingNow(c2, 1500)).toBe(false);
   });
 });

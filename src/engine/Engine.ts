@@ -2,7 +2,7 @@ import type { Conn, Ctx, Departure, Dir, GoneEntry, Leg, Settings, Stop, When } 
 import type { RouteQuery, TransitProvider } from "../providers/types";
 import { getProvider } from "../providers";
 import { addMin, atTime, diffMin, fmt, isWeekday, nextSchoolDay } from "../lib/format";
-import { buildConn, dropDetours, pickBest } from "../lib/conn";
+import { buildConn, dropDetours, pickBest, RtMemory } from "../lib/conn";
 import { configureDb, dbBoard, dbCancelled, dbCompare, dbConf, dbState, boardIndex, lineKey, nameMatch, resetDb } from "../lib/db";
 import { dhidOf } from "../lib/dhid";
 import { pathMeters } from "../lib/geo";
@@ -187,9 +187,9 @@ export class Engine {
   private okStatus(): void {
     if (!this.lastOk) return;
     const c = dbConf();
-    const db = !c ? "" : dbState.status === "ok" ? " · DB abgeglichen"
-      : dbState.status === "err" ? ([401, 403].includes(dbState.lastErr?.status ?? 0) ? " · DB-Zugang abgelehnt (Zahnrad)" : " · DB-Abgleich fehlgeschlagen")
-      : dbState.status === "load" ? " · DB-Abgleich …" : "";
+    const db = !c ? "" : dbState.status === "ok" ? " · DB\u00A0abgeglichen"
+      : dbState.status === "err" ? ([401, 403].includes(dbState.lastErr?.status ?? 0) ? " · DB-Zugang\u00A0abgelehnt\u00A0(Zahnrad)" : " · DB-Abgleich\u00A0fehlgeschlagen")
+      : dbState.status === "load" ? " · DB-Abgleich\u00A0…" : "";
     this.setStatus("ok", "Stand " + fmt(this.lastOk) + (this.conns.some(c => c.anyRt) ? " · mit Echtzeit" : " · nur Fahrplan") + db + (this.partial ? " · nicht alle Fahrten geladen" : ""));
     this.notify();
   }
@@ -282,13 +282,19 @@ export class Engine {
     return { q, ctx, from };
   }
 
+  private readonly RT = new RtMemory();
+  /** Suche mit gemerkter Echtzeit (siehe RtMemory) */
+  private routes(q: RouteQuery): Promise<Leg[][]> {
+    return this.provider.routes(q).then(res => (res || []).map(legs => this.RT.apply(legs)));
+  }
+
   async load(): Promise<void> {
     const my = ++this.loadSeq;
     this.loading = true; this.setStatus("load", "Aktualisiere …"); this.notify();
     const { q, ctx, from } = this.plan();
     this.prefetchSegments(ctx, from);   // Teilstrecken schon während der Hauptsuche laden (Ergebnis liegt im SEG_CACHE)
     try {
-      const results = await Promise.allSettled(q.map(x => this.provider.routes(x)));
+      const results = await Promise.allSettled(q.map(x => this.routes(x)));
       if (my !== this.loadSeq) return;
       const ok = results.filter((r): r is PromiseFulfilledResult<Leg[][]> => r.status === "fulfilled");
       if (!ok.length) throw (results[0] as PromiseRejectedResult).reason || new Error("keine Antwort");
@@ -488,7 +494,7 @@ export class Engine {
       if (!e) this.ALT.set(key, e = { list: [] });
       e.pending = true;
       const entry = e;
-      this.provider.routes({ from: prev.toId, to: dest, when: prev.arrReal, arrival: false }).then(res => {
+      this.routes({ from: prev.toId, to: dest, when: prev.arrReal, arrival: false }).then(res => {
         const list: Conn[] = [];
         res.forEach(legs => { try { list.push(buildConn(legs)); } catch { /* unbrauchbar */ } });
         entry.list = list; entry.t = Date.now(); entry.pending = false;
@@ -515,7 +521,7 @@ export class Engine {
 
   private async fetchConns(from: string, to: string, when: Date): Promise<Conn[]> {
     const q: RouteQuery = { from, to, when, arrival: false };
-    const res = await this.provider.routes(q);
+    const res = await this.routes(q);
     const out: Conn[] = [];
     res.forEach(legs => { try { out.push(buildConn(legs)); } catch { /* unbrauchbar */ } });
     return out;
