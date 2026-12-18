@@ -1,6 +1,6 @@
 // Versionsverwaltung. Quelle der Wahrheit ist public/version.json.
-//   node scripts/version.mjs bump            Minor +1, Patch 0 (schreibt version.json, package.json, package-lock.json)
-//   node scripts/version.mjs check [baseRef] prüft Konsistenz; mit baseRef (z. B. origin/main) muss die Minor-Version höher sein
+//   node scripts/version.mjs bump            letzte Stelle (Patch) +1 (schreibt version.json, package.json, package-lock.json)
+//   node scripts/version.mjs check [baseRef] prüft Konsistenz; mit baseRef (z. B. origin/main) muss die Version höher sein
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
@@ -13,8 +13,8 @@ const cmd = process.argv[2];
 const current = readJson(FILES.version).version;
 
 if (cmd === "bump") {
-  const [major, minor] = parse(current);
-  const next = `${major}.${minor + 1}.0`;
+  const [major, minor, patch] = parse(current);
+  const next = `${major}.${minor}.${patch + 1}`;
   writeFileSync(FILES.version, JSON.stringify({ version: next }, null, 2) + "\n");
   for (const f of [FILES.pkg, FILES.lock]) {
     const j = readJson(f);
@@ -35,8 +35,8 @@ if (cmd === "bump") {
     let baseVersion = null;
     try { baseVersion = JSON.parse(execFileSync("git", ["show", `${base}:${FILES.version}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })).version; } catch { /* Basis hat noch keine Versionsdatei */ }
     if (baseVersion) {
-      const [bMa, bMi] = parse(baseVersion), [ma, mi] = parse(current);
-      if (ma < bMa || (ma === bMa && mi <= bMi)) errors.push(`Version ${current} ist nicht höher als ${baseVersion} auf ${base}. Bitte "npm run bump" ausführen (Minor +1).`);
+      const b = parse(baseVersion), n = parse(current);
+      if (!(n[0] !== b[0] ? n[0] > b[0] : n[1] !== b[1] ? n[1] > b[1] : n[2] > b[2])) errors.push(`Version ${current} ist nicht höher als ${baseVersion} auf ${base}. Bitte "npm run bump" ausführen (letzte Stelle +1).`);
     }
   }
   if (errors.length) { console.error(errors.join("\n")); process.exit(1); }

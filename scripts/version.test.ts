@@ -29,11 +29,11 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("version.mjs bump", () => {
-  it("erhöht die Minor-Version, setzt Patch auf 0 und hält alle Dateien synchron", () => {
+  it("erhöht nur die letzte Stelle (Patch) und hält alle Dateien synchron", () => {
     setVersion("1.4.7");
-    expect(run("bump").stdout).toContain("1.4.7 → 1.5.0");
-    for (const f of ["public/version.json", "package.json", "package-lock.json"]) expect(JSON.parse(readFileSync(join(dir, f), "utf8")).version).toBe("1.5.0");
-    expect(JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8")).packages[""].version).toBe("1.5.0");
+    expect(run("bump").stdout).toContain("1.4.7 → 1.4.8");
+    for (const f of ["public/version.json", "package.json", "package-lock.json"]) expect(JSON.parse(readFileSync(join(dir, f), "utf8")).version).toBe("1.4.8");
+    expect(JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8")).packages[""].version).toBe("1.4.8");
   });
 });
 
@@ -51,7 +51,7 @@ describe("version.mjs check", () => {
     writeFileSync(join(dir, "public/version.json"), JSON.stringify({ version: "x" }));
     expect(run("check").status).not.toBe(0);
   });
-  it("scheitert, wenn die Minor-Version gegenüber der Basis nicht steigt", () => {
+  it("scheitert, wenn die Version gegenüber der Basis nicht steigt", () => {
     const r = run("check", "main");
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("nicht höher");
@@ -60,8 +60,12 @@ describe("version.mjs check", () => {
     run("bump");
     expect(run("check", "main").status).toBe(0);
   });
-  it("ein Patch-Sprung genügt nicht", () => {
+  it("ein Patch-Sprung genügt", () => {
     setVersion("1.4.1");
+    expect(run("check", "main").status).toBe(0);
+  });
+  it("eine kleinere Minor-Version scheitert", () => {
+    setVersion("1.3.9");
     expect(run("check", "main").status).toBe(1);
   });
   it("eine kleinere Major-Version scheitert, eine größere ist ok", () => {
