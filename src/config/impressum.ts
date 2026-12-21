@@ -3,8 +3,8 @@
  * öffentlich und nicht rein privat betrieben wird. Hier eintragen; solange `null` steht, zeigt die Seite einen Platzhalter.
  */
 export const IMPRESSUM = {
-  name: null as string | null,            // z. B. "Vorname Nachname"
-  street: null as string | null,          // z. B. "Musterstraße 1"
-  city: null as string | null,            // z. B. "85221 Dachau"
-  email: "developer@trumpf-online.com"
+  name: "Oliver Trumpf" as string | null,
+  street: null as string | null,          // bewusst leer: keine Straße angegeben
+  city: "Dachau" as string | null,
+  email: "abgefahren.mvv@gmail.com"
 };

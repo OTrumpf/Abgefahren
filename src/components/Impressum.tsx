@@ -12,8 +12,8 @@ export function Impressum({ onBack }: { onBack: () => void }) {
       <h2>Angaben gemäß § 5 DDG</h2>
       <p>
         {i.name ?? <Todo>[Name des Betreibers – bitte in src/config/impressum.ts ergänzen]</Todo>}<br />
-        {i.street ?? <Todo>[Straße und Hausnummer]</Todo>}<br />
-        {i.city ?? <Todo>[PLZ und Ort]</Todo>}
+        {i.street ? <>{i.street}<br /></> : null}
+        {i.city ?? <Todo>[Ort]</Todo>}
       </p>
       <h2>Kontakt</h2>
       <p>E-Mail: <a href={`mailto:${i.email}`}>{i.email}</a></p>
