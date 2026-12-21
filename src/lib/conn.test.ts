@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Leg } from "../types";
-import { buildConn, dropDetours, pickBest, railFix, railP, RtMemory, walkingNow } from "./conn";
+import { buildConn, dropDetours, pickBest, railFix, railP, RtMemory, walkingAt, walkingNow } from "./conn";
 import { decodePolyline, pathMeters } from "./geo";
 
 const T0 = new Date("2026-12-14T06:00:00Z");
@@ -232,5 +232,13 @@ describe("inTransfer / walkingNow", () => {
   it("nicht bei Umstieg ohne Fußweg", () => {
     const c2 = { ...(c as object), transfers: [{ afterIdx: 0, toIdx: 2, walk: 0 }] } as never;
     expect(walkingNow(c2, 1500)).toBe(false);
+  });
+  it("läuft auch im eigenen Fußweg-Fenster, wenn der Zug verspätet ankommt (Echtzeit-Fenster noch nicht offen)", () => {
+    const d = { legs: [leg("BUS", 0, 1500), leg("PEDESTRIAN", 1000, 1180), leg("SBAHN", 2000, 3000)],
+      transfers: [{ afterIdx: 0, toIdx: 2, walk: 3 }] } as never;
+    expect(walkingAt(d, 1, 1100)).toBe(true);
+    expect(walkingAt(d, 0, 1100)).toBe(false);
+    expect(walkingNow(d, 1100)).toBe(true);
+    expect(walkingNow(d, 1190)).toBe(false);
   });
 });

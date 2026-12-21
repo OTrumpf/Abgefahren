@@ -118,7 +118,6 @@ function Main() {
           <div>
             <h1 className="title" ref={titleRef}>
               <TitlePart s={s} kind={hin ? "start" : "end"} />
-              <span aria-hidden="true">→</span>
               <TitlePart s={s} kind={hin ? "end" : "start"} />
             </h1>
             <div className="sub">{sub}</div>

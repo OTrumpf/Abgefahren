@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { Conn, Ctx, GoneEntry, Leg } from "../types";
 import type { AltMenu, View } from "../engine/Engine";
 import { useEngine } from "../engine/context";
-import { connStatus, inTransfer, railFix, railP, walkingNow } from "../lib/conn";
+import { connStatus, railFix, railP, transferWalking, walkingAt as walkingAtLeg, walkingNow } from "../lib/conn";
 import { connDbDiffers, dbDone, legCancelled } from "../lib/db";
 import { diffMin, fmt, sameDay, shortName } from "../lib/format";
 import { Chip, colorVar, DateTag, DbTag, Delay, Done, TimeView, useTick, WalkIcon, Wx } from "./common";
@@ -25,7 +25,7 @@ function Rail({ l }: { l: Leg }) {
 function XPlan({ c, ti, xkey }: { c: Conn; ti: number; xkey: string }) {
   const t = c.transfers[ti];
   useTick();
-  const walking = t.walk > 0 && inTransfer(c, t, Date.now());
+  const walking = t.walk > 0 && transferWalking(c, t, Date.now());
   const [open, setOpen] = useState(OPEN_X.has(xkey));
   return (
     <details className="xplan" open={open} onToggle={e => {
@@ -71,7 +71,7 @@ function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
   useTick();
   const c = v.conn;
   const now = Date.now();
-  const walkingAt = (i: number) => c.transfers.some(x => x.afterIdx < i && i < x.toIdx && inTransfer(c, x, now));
+  const walkingAt = (i: number) => walkingAtLeg(c, i, now);
   // Wetter nur in der Karte der besten Verbindung: an jeder Abfahrtsstation zur Abfahrt, am Ziel zur Ankunft
   const wx = role === "hero";
   const lastV = c.vehicles[c.vehicles.length - 1];

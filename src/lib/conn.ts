@@ -123,7 +123,19 @@ export function inTransfer(c: Conn, t: Transfer, now: number): boolean {
   if (!a || !b || a.cancelled || b.cancelled) return false;
   return now >= +a.arrReal && now < +b.depReal;
 }
-export const walkingNow = (c: Conn, now: number) => c.transfers.some(t => t.walk > 0 && inTransfer(c, t, now));
+/**
+ * Läuft man gerade auf dem Fußweg-Abschnitt i? Entweder liegt „jetzt“ im Umstiegsfenster (Echtzeit-Ankunft bis Abfahrt)
+ * oder im eigenen Zeitfenster des Fußwegs. Die Fußweg-Zeiten kommen unverspätet vom Verbund; deshalb muss auch das
+ * eigene Fenster zählen, sonst zeigt der Positionspunkt „unterwegs“, die Animation steht aber still.
+ */
+export function walkingAt(c: Conn, i: number, now: number): boolean {
+  const l = c.legs[i];
+  if (!l || l.type !== "PEDESTRIAN" || l.cancelled) return false;
+  if (c.transfers.some(x => x.walk > 0 && x.afterIdx < i && i < x.toIdx && inTransfer(c, x, now))) return true;
+  return now >= +l.depReal && now < +l.arrReal;
+}
+export const walkingNow = (c: Conn, now: number) => c.legs.some((_, i) => walkingAt(c, i, now));
+export const transferWalking = (c: Conn, t: Transfer, now: number) => c.legs.some((_, i) => t.afterIdx < i && i < t.toIdx && walkingAt(c, i, now));
 
 export const railP = (d: number, a: number, now: number) => a > d ? Math.min(1, Math.max(0, (now - d) / (a - d))) : (now >= a ? 1 : 0);
 /** Gemeldete Abfahrt: Punkt mindestens am Anfang; gemeldete Ankunft: Fahrt vollständig */
