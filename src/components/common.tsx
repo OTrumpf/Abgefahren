@@ -11,12 +11,17 @@ export const WalkIcon = ({ walking }: { walking?: boolean }) => <svg className={
 /** Als Text für Leaflet-Tooltips */
 export const WALK_SVG = `<svg class="wi" viewBox="0 0 24 24" role="img" aria-label="Fußweg"><title>Fußweg</title><path d="${WALK_PATH}"/></svg>`;
 
-export const colorVar = (t: string) => t === "SBAHN" ? "var(--s2)" : (t === "BUS" || t === "REGIONAL_BUS") ? "var(--bus)" : t === "PEDESTRIAN" ? "var(--walk)" : "var(--muted)";
+const COLORS: Record<string, string> = { SBAHN: "--s2", UBAHN: "--ubahn", TRAM: "--tram", BUS: "--bus", REGIONAL_BUS: "--bus", RUFTAXI: "--bus", BAHN: "--bahn", SCHIFF: "--ship", SEILBAHN: "--bahn", PEDESTRIAN: "--walk" };
+/** Name der CSS-Variable mit der Farbe des Verkehrsmittels */
+export const colorName = (t: string) => COLORS[t] || "--muted";
+export const colorVar = (t: string) => `var(${colorName(t)})`;
+/** Legende: ein Eintrag je Farbe */
+export const VEHICLE_TYPES: [string, string][] = [["SBAHN", "S-Bahn"], ["UBAHN", "U-Bahn"], ["TRAM", "Tram"], ["BUS", "Bus"], ["BAHN", "Regionalzug"], ["SCHIFF", "Fähre"], ["SEILBAHN", "Seilbahn"]];
+export const legendType = (t: string) => t === "REGIONAL_BUS" || t === "RUFTAXI" ? "BUS" : t;
 
 export function Chip({ type, line, dur, walking }: { type: string; line: string; dur?: number; walking?: boolean }) {
   if (type === "PEDESTRIAN") return <span className="chip PEDESTRIAN"><WalkIcon walking={walking} />{dur} min</span>;
-  const cls = ["SBAHN", "BUS", "REGIONAL_BUS"].includes(type) ? type : "other";
-  return <span className={`chip ${cls}`}>{line}</span>;
+  return <span className="chip" style={{ background: colorVar(type) }}>{line}</span>;
 }
 
 export function Delay({ delay, rt, cancelled }: { delay: number | null; rt: boolean; cancelled?: boolean }) {

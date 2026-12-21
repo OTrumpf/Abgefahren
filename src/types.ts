@@ -81,7 +81,7 @@ export interface Departure {
 
 export type Dir = "hin" | "rueck";
 export type When = "now" | "start" | "end";
-export type ModeId = "schule" | "arbeit" | "pendeln";
+export type ModeId = "schule" | "arbeit" | "pendeln" | "termin";
 
 export interface Settings {
   providerId: string;
@@ -92,6 +92,11 @@ export interface Settings {
   schoolEnd: string;
   startStops: Stop[];
   endStops: Stop[];
+  /** Wochentage, an denen die Strecke gebraucht wird (0 = Sonntag … 6 = Samstag) */
+  days: number[];
+  /** Fußweg in Minuten zwischen Zuhause und Start bzw. zwischen Ziel-Haltestelle und Ziel */
+  walkStart: number;
+  walkEnd: number;
   startIdx: number;
   endIdx: number;
   dbOn: boolean;
@@ -110,7 +115,17 @@ export interface Ctx {
   end?: Date;
   earliest?: Date;
   regular?: Date;
+  /** Fußweg bis zur ersten Haltestelle in Minuten */
+  walk?: number;
+  /** Fußweg ab der letzten Haltestelle in Minuten */
+  walkAfter?: number;
 }
+
+export type TripIcon = "schule" | "arbeit" | "zug" | "arzt" | "sport" | "musik" | "einkauf" | "herz";
+/** Gespeicherte Strecke, z. B. „Schule“, „Arbeit“ oder „Zahnarzt“ */
+export interface Trip { id: string; name: string; icon: TripIcon; settings: Settings }
+export type Theme = "auto" | "light" | "dark";
+export interface Prefs { theme: Theme; autoTrip: boolean }
 
 export interface GoneEntry {
   stop: string;

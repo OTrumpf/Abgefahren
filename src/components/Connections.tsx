@@ -3,15 +3,19 @@ import type { CSSProperties } from "react";
 import type { Conn, Ctx, GoneEntry, Leg } from "../types";
 import type { AltMenu, View } from "../engine/Engine";
 import { useEngine } from "../engine/context";
-import { connStatus, railFix, railP, transferWalking, walkingAt as walkingAtLeg, walkingNow } from "../lib/conn";
+import { connStatus, leaveAt, railFix, railP, transferWalking, walkingAt as walkingAtLeg, walkingNow } from "../lib/conn";
 import { connDbDiffers, dbDone, legCancelled } from "../lib/db";
 import { diffMin, fmt, sameDay, shortName } from "../lib/format";
 import { Chip, colorVar, DateTag, DbTag, Delay, Done, TimeView, useTick, WalkIcon, Wx } from "./common";
+import { connText, saveIcs, shareText } from "../lib/share";
+import { Icon } from "./Icons";
 import { MapBox, MapView } from "./MapView";
 import { lineKey } from "../lib/db";
 
 // Aufgeklappt-Zustand an der Basisverbindung merken, damit er beim Wechsel des Anschlusses erhalten bleibt
 const OPEN_X = new Set<string>();
+
+const changesText = (c: Conn) => { const n = Math.max(0, c.vehicles.length - 1); return n === 0 ? "ohne Umstieg" : n === 1 ? "1 Umstieg" : `${n} Umstiege`; };
 
 function Rail({ l }: { l: Leg }) {
   useTick();
@@ -51,7 +55,7 @@ function AltSelect({ v, ti, hero }: { v: View; ti: number; hero: boolean }) {
   if (!m || (!m.opts.length && !m.lost)) return null;
   const label = (a: Conn) => {
     const f = a.firstVehicle, more = a.vehicles.length - 1;
-    return `${f.line} ab ${fmt(f.depReal)} · an ${fmt(a.arrReal)}${more ? ` · ${more}× Umstieg` : ""}`;
+    return `${f.line} ab ${fmt(f.depReal)} · an ${fmt(a.arrReal)}${more ? ` · ${changesText(a)}` : ""}`;
   };
   return (
     <label className={`alt${m.sel ? " picked" : ""}`}>
@@ -119,7 +123,7 @@ function ConnHead({ c, ctx, isBest }: { c: Conn; ctx: Ctx; isBest: boolean }) {
     <div className="times">
       <TimeView planned={c.depPlan} real={c.depReal} delay={null} rt={c.anyRt} /> → <TimeView planned={c.arrPlan} real={c.arrReal} delay={null} rt={c.anyRt} />
     </div>
-    <div className="meta"><DateTag d={c.depPlan} />{diffMin(c.arrReal, c.depReal)} min · {Math.max(0, c.vehicles.length - 1)}× Umstieg</div>
+    <div className="meta"><DateTag d={c.depPlan} />{diffMin(c.arrReal, c.depReal)} min, {changesText(c)}</div>
     <div className="row2">
       {isBest && <span className="pill ok">Empfohlen</span>}
       {c.custom && <span className="pill info">Eigene Auswahl</span>}
@@ -131,39 +135,102 @@ function ConnHead({ c, ctx, isBest }: { c: Conn; ctx: Ctx; isBest: boolean }) {
   </>;
 }
 
+/** Was als Nächstes zu tun ist: losgehen, einsteigen oder ankommen */
+export function headline(c: Conn, ctx: Ctx, now: Date): { label: string; value: string; sub: string } {
+  const f = c.firstVehicle, gone = dbDone(f, "dp"), toDep = diffMin(f.depReal, now), toArr = diffMin(c.arrReal, now);
+  const at = `${fmt(f.depReal)} ab ${f.from}${f.platform ? `, Gleis ${f.platform}` : ""}`;
+  if (c.cancelled) return { label: "Diese Fahrt", value: "fällt aus", sub: at };
+  if (gone || toDep < 0) return toArr > 0
+    ? { label: "Unterwegs, Ankunft in", value: `${toArr} min`, sub: `${fmt(c.arrReal)} an ${c.legs[c.legs.length - 1].to}` }
+    : { label: "Abgefahren um", value: fmt(gone || f.depReal), sub: at };
+  // Losgehen: eigener Fußweg zur Haltestelle und Fußwege, die die Auskunft vor die erste Fahrt setzt
+  const leave = leaveAt(c, ctx) ?? c.depReal, walk = diffMin(f.depReal, leave);
+  const go = walk > 0 && diffMin(leave, now) >= 0, t = go ? leave : f.depReal, n = diffMin(t, now);
+  const label = go ? "Losgehen" : "Abfahrt", sub = walk > 0 ? `${at} · ${walk} min Fußweg` : at;
+  if (n > 90 || !sameDay(t, now)) return { label: `${label} um`, value: fmt(t), sub };
+  return n === 0 ? { label, value: "jetzt", sub } : { label: `${label} in`, value: `${n} min`, sub };
+}
+
+/** Fahrt als Band: Breite der Abschnitte entspricht der Fahrzeit */
+function Ribbon({ c }: { c: Conn }) {
+  return (
+    <div className="ribbon" aria-hidden="true">
+      {c.legs.map((l, i) => {
+        const t = c.transfers.find(x => x.toIdx === i), wait = t ? Math.max(0, t.real) : 0;
+        return <Fragment key={i}>
+          {t && <i className={`gap ${t.status}`} style={{ flexGrow: Math.max(1, wait) }} />}
+          <span className={`${l.type === "PEDESTRIAN" ? "walk" : ""}${legCancelled(l) ? " gone" : ""}`} style={{ flexGrow: l.dur, "--c": colorVar(l.type) } as CSSProperties}>{l.type === "PEDESTRIAN" ? null : l.line}</span>
+        </Fragment>;
+      })}
+    </div>
+  );
+}
+
+function Actions({ c, ctx }: { c: Conn; ctx: Ctx }) {
+  const [msg, setMsg] = useState("");
+  const share = async () => {
+    const r = await shareText(connText(c));
+    setMsg(r === "copied" ? "In die Zwischenablage kopiert." : r === "failed" ? "Teilen ist in diesem Browser nicht möglich." : "");
+    if (r !== "shared") setTimeout(() => setMsg(""), 4000);
+  };
+  return (
+    <div className="actions">
+      <button type="button" className="btn" onClick={share}><Icon name="share" size={18} />Teilen</button>
+      {c.depReal > new Date() && <button type="button" className="btn" onClick={() => saveIcs(c, ctx)}><Icon name="calendar" size={18} />In den Kalender</button>}
+      <span className="hint" role="status">{msg}</span>
+    </div>
+  );
+}
+
+const Skeleton = () => <section className="hero" aria-busy="true" aria-label="Verbindungen werden geladen"><div className="panel skel"><i /><i /><i /></div><div className="skel body"><i /><i /><i /></div></section>;
+
 export function Hero({ v, ctx, nav, error }: { v: View | null; ctx: Ctx | null; nav: { prev: boolean; next: boolean }; error: unknown }) {
   const engine = useEngine();
-  const providerName = engine.provider.name;
+  useTick();
   if (error && !v) {
     return (
-      <section className="hero" aria-live="polite">
-        <div className="err"><strong>Die Live-Daten konnten nicht geladen werden.</strong><br />
-          Prüfe die Internetverbindung und tippe auf „Aktualisieren“. <span className="sub">({String((error as Error)?.message || error)}; Quelle: {providerName})</span></div>
+      <section className="hero notice" aria-live="polite">
+        <h2>Keine Live-Daten</h2>
+        <p>Die Auskunft ({engine.provider.name}) antwortet gerade nicht. Prüfe deine Internetverbindung und versuche es noch einmal.</p>
+        <button type="button" className="btn primary" onClick={() => engine.reload()}>Erneut versuchen</button>
+        <p className="hint">Meldung: {String((error as Error)?.message || error)}</p>
       </section>
     );
   }
-  if (!ctx) return <section className="hero" aria-live="polite"><div className="tag">Beste Verbindung</div><div className="empty">Verbindungen werden geladen …</div></section>;
+  if (!ctx) return <Skeleton />;
   const c = v && v.conn;
-  if (!c) return <section className="hero" aria-live="polite"><div className="tag">Beste Verbindung</div><div className="empty">Für diesen Zeitraum wurden keine Verbindungen gefunden.</div></section>;
-  const now = new Date();
-  const mins = diffMin(c.depReal, now);
-  let cd = "";
-  const gone = dbDone(c.firstVehicle, "dp");
-  const toGo = diffMin(c.arrReal, now);
-  if ((gone || mins < 0) && toGo > 0) cd = ` · unterwegs, Ankunft in ${toGo} min`;
-  else if (gone) cd = ` · abgefahren ${fmt(gone)}`;
-  else if (mins >= 0 && mins < 180 && sameDay(c.depReal, now)) cd = mins === 0 ? " · Abfahrt jetzt" : ` · Abfahrt in ${mins} min`;
+  if (!c) return (
+    <section className="hero notice" aria-live="polite">
+      <h2>Keine Verbindung gefunden</h2>
+      <p>{ctx.mode === "now" ? "In den nächsten zwei Stunden fährt auf dieser Strecke nichts." : "Für diesen Zeitraum gibt es auf dieser Strecke keine Fahrt. Mehr Vorlauf in den Einstellungen der Strecke hilft oft."}</p>
+    </section>
+  );
+  const h = headline(c, ctx, new Date()), st = connStatus(c, ctx);
   return (
-    <section className="hero" aria-live="polite">
-      <div className="tagrow">
-        <div className="tag">{c.custom ? "Eigene Auswahl" : "Beste Verbindung"}{cd}</div>
-        <div className="nav">
-          <button type="button" disabled={!nav.prev} onClick={() => engine.navigate(-1)}>◀ Früher</button>
-          <button type="button" disabled={!nav.next} onClick={() => engine.navigate(1)}>Später ▶</button>
+    <section className="hero">
+      <div className="panel">
+        <div className="tagrow">
+          <span className="tag">{c.custom ? "Eigene Auswahl" : "Beste Verbindung"}<DateTag d={c.depPlan} /></span>
+          <div className="nav">
+            <button type="button" aria-label="Frühere Verbindung" disabled={!nav.prev} onClick={() => engine.navigate(-1)}><Icon name="left" /></button>
+            <button type="button" aria-label="Spätere Verbindung" disabled={!nav.next} onClick={() => engine.navigate(1)}><Icon name="right" /></button>
+          </div>
         </div>
+        <div className="count" aria-live="polite"><span>{h.label}</span><b>{h.value}</b></div>
+        <div className="countsub">{h.sub}</div>
+        <Ribbon c={c} />
+        <div className="ends">
+          <span><TimeView planned={c.depPlan} real={c.depReal} delay={null} rt={c.anyRt} /></span>
+          <span className="mid">{diffMin(c.arrReal, c.depReal)} min, {changesText(c)}</span>
+          <span><TimeView planned={c.arrPlan} real={c.arrReal} delay={null} rt={c.anyRt} /></span>
+        </div>
+        {(st.txt || connDbDiffers(c)) && <div className="row2">
+          {st.txt && <span className={`pill ${st.cls}`}>{st.txt}</span>}
+          {connDbDiffers(c) && <span className="pill warn" title="Die DB meldet für die S-Bahn eine andere Zeit als der Verbund">DB weicht ab</span>}
+        </div>}
       </div>
-      <div className="card-head"><ConnHead c={c} ctx={ctx} isBest={false} /></div>
       <div className="legs"><Legs v={v} role="hero" /></div>
+      <Actions c={c} ctx={ctx} />
       <MapBox conn={c} />
     </section>
   );

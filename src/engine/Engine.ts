@@ -1,17 +1,20 @@
 import type { Conn, Ctx, Departure, Dir, GoneEntry, Leg, Settings, Stop, When } from "../types";
 import type { RouteQuery, TransitProvider } from "../providers/types";
 import { getProvider } from "../providers";
-import { addMin, atTime, diffMin, fmt, isWeekday, nextSchoolDay } from "../lib/format";
+import { addMin, atTime, diffMin, fmt, nextSchoolDay } from "../lib/format";
 import { buildConn, dropDetours, pickBest, RtMemory } from "../lib/conn";
 import { configureDb, dbBoard, dbCancelled, dbCompare, dbConf, dbState, boardIndex, lineKey, nameMatch, resetDb } from "../lib/db";
 import { dhidOf } from "../lib/dhid";
 import { pathMeters } from "../lib/geo";
-import { parseHM, saveSettings } from "../lib/settings";
+import { parseHM } from "../lib/settings";
+import { autoDir, saveActiveSettings } from "../lib/trips";
+import { recallConns, rememberConns } from "../lib/lastconns";
 import { wxEnsure } from "../lib/weather";
 
 const ARRIVE_BUFFER = 5;   // Minuten vor Schulbeginn ankommen
 const LEAVE_BUFFER = 5;    // Minuten nach Schulende frühestens abfahren
 const REFRESH_MS = 60000;
+const GENTLE_REFRESH_MS = 120000;   // Quellen, die um wenige Abfragen bitten
 const MAX_WAIT = 60;       // längste Wartezeit an einem Umstieg in Minuten
 const EXTRA_WAIT_MS = 2500;
 const ROUTES_KEY = "abgefahren-routes";
@@ -50,18 +53,12 @@ const trainKey = (l: Leg) => `${vKey(l)}@${l.dest}`;
 /** Ein Weg = Ausstiegshalte aller Fahrzeuge, das letzte Stück führt bis zum Ziel */
 const hubsOf = (c: Conn, dest: string) => [...c.vehicles.slice(0, -1).map(v => v.toId), dest];
 
-export function autoDir(now = new Date()): Dir {
-  const mins = now.getHours() * 60 + now.getMinutes();
-  if (isWeekday(now)) return mins < 10 * 60 ? "hin" : "rueck";
-  return (mins >= 4 * 60 && mins < 10 * 60) ? "hin" : "rueck";
-}
-
 interface AltEntry { list: Conn[]; t?: number; pending?: boolean }
 
 export class Engine {
   settings: Settings;
   provider: TransitProvider;
-  private dir: Dir = autoDir();
+  private dir: Dir;
   private when: When = "now";
   private conns: Conn[] = [];
   private ctx: Ctx | null = null;
@@ -78,6 +75,7 @@ export class Engine {
   private pickSig: string | null = null;
   private heroSig: string | null = null;
   private loadSeq = 0;
+  private loadedAt = 0;
   private manualChoice = false;
   private version = 0;
   private viewKey = 0;
@@ -100,8 +98,10 @@ export class Engine {
 
   constructor(settings: Settings) {
     this.settings = settings;
+    this.dir = autoDir(settings);
     this.provider = getProvider(settings.providerId);
     configureDb(settings, true);
+    this.recall();
     this.snap = this.makeSnap();
   }
 
@@ -114,34 +114,57 @@ export class Engine {
   private get schoolEnd() { return parseHM(this.settings.schoolEnd, { h: 12, m: 45 }); }
 
   /** Neue Einstellungen aus dem Dialog übernehmen */
-  applySettings(v: Settings): void {
+  applySettings(v: Settings, save = true): void {
     const dbChanged = v.dbProxy !== this.settings.dbProxy || v.dbId !== this.settings.dbId || v.dbKey !== this.settings.dbKey || v.dbOn !== this.settings.dbOn;
     const providerChanged = v.providerId !== this.settings.providerId;
     this.settings = v;
     this.provider = getProvider(v.providerId);
-    saveSettings(v);
+    if (save) saveActiveSettings(v);
     configureDb(v, dbChanged);
     this.pickSig = null;
     this.PICKS.clear(); this.ALT.clear(); this.SEGALT.clear(); this.SEG_CACHE.clear(); this.SEG_OK.clear();
     this.cancelledList = [];
     if (providerChanged) { this.conns = []; this.ctx = null; }
+    if (!this.conns.length) this.recall();
+    this.recompute();
     if (dbChanged) { try { localStorage.removeItem("schulweg-db-eva"); } catch { /* egal */ } }
     this.switchView();
+  }
+
+  /** Zu einer anderen gespeicherten Strecke wechseln: Ansicht und Richtung beginnen neu */
+  switchTrip(v: Settings): void {
+    this.manualChoice = false; this.when = "now"; this.dir = autoDir(v);
+    this.conns = []; this.ctx = null; this.renderedDir = null; this.board = []; this.error = null; this.lastOk = null;
+    this.setStatus("load", "Lade Verbindungen …");
+    this.applySettings(v, false);
   }
 
   pickEndpoint(kind: "start" | "end", i: number): void {
     const s = { ...this.settings };
     if (kind === "start") s.startIdx = Math.min(i, s.startStops.length - 1); else s.endIdx = Math.min(i, s.endStops.length - 1);
     this.settings = s;
-    saveSettings(s);
+    saveActiveSettings(s);
     this.pickSig = null;
     this.switchView();
+  }
+
+  // ---------- Letzter Stand ----------
+  private lastKey() { return `${this.pairKey()}|${this.when}`; }
+  /** Zuletzt geladene Verbindungen sofort zeigen, bis die neuen da sind */
+  private recall(): void {
+    const e = recallConns(this.lastKey());
+    if (!e) return;
+    this.conns = e.conns; this.ctx = this.plan().ctx; this.lastOk = e.at;
+    this.recompute();
   }
 
   // ---------- Lebenszyklus ----------
   start(): void {
     this.load();
-    this.timers.push(window.setInterval(() => { if (!document.hidden && !this.applyAuto()) this.load(); }, REFRESH_MS));
+    this.timers.push(window.setInterval(() => { if (document.hidden || this.applyAuto()) return;
+      if (this.provider.gentle && Date.now() - this.loadedAt < GENTLE_REFRESH_MS - 5000) return;
+      this.load();
+    }, REFRESH_MS));
     // Countdown jede 20 s neu zeichnen, ohne neu zu laden
     this.timers.push(window.setInterval(() => { if (this.conns.length && !this.loading) this.emit(); }, 20000));
     document.addEventListener("visibilitychange", this.onVisible);
@@ -197,7 +220,7 @@ export class Engine {
   // ---------- Steuerung ----------
   private applyAuto(): boolean {
     if (this.manualChoice || this.when !== "now") return false;
-    const d = autoDir();
+    const d = autoDir(this.settings);
     if (d === this.dir) return false;
     this.dir = d; this.switchView(); return true;
   }
@@ -252,6 +275,9 @@ export class Engine {
     const from = hin ? this.curStart.id : this.curEnd.id;
     const to = hin ? this.curEnd.id : this.curStart.id;
     const query = (when: Date, arrival: boolean): RouteQuery => ({ from, to, when, arrival });
+    // Fußwege: vor der ersten und nach der letzten Haltestelle, je nach Richtung
+    const { walkStart, walkEnd, days } = this.settings;
+    const walk = hin ? walkStart : walkEnd, walkAfter = hin ? walkEnd : walkStart;
     const q: RouteQuery[] = [];
     let ctx: Ctx;
     if (this.when === "now") {
@@ -259,25 +285,32 @@ export class Engine {
       q.push(query(addMin(now, -40), false));   // laufende Fahrten (sonst verschwinden sie nach der Abfahrt)
       q.push(query(addMin(now, 35), false));
       q.push(query(addMin(now, 75), false));
-      ctx = { mode: "now", now };
+      ctx = { mode: "now", now, walk, walkAfter };
     } else if (this.when === "start") {
       const ss = this.schoolStart;
-      const day = nextSchoolDay(now, ss.h, ss.m, 0);
+      const day = nextSchoolDay(now, ss.h, ss.m, 0, days);
       const deadline = atTime(day, ss.h, ss.m);
       const lead = this.settings.startLead;
-      q.push(query(addMin(deadline, -ARRIVE_BUFFER), true));
+      const latest = addMin(deadline, -ARRIVE_BUFFER - walkAfter);
+      q.push(query(latest, true));
       // Abfahrtsbasierte Abfragen ab dem eingestellten Zeitpunkt in 35-min-Schritten
       for (let m = lead, n = 0; m >= 30 && n < 4; m -= 35, n++) q.push(query(addMin(deadline, -m), false));
-      ctx = { mode: "start", day, deadline, latest: addMin(deadline, -ARRIVE_BUFFER), first: addMin(deadline, -lead), now };
+      ctx = { mode: "start", day, deadline, latest, first: addMin(deadline, -lead), now, walk, walkAfter };
     } else {
       const se = this.schoolEnd;
-      const day = nextSchoolDay(now, se.h, se.m, 90);
+      const day = nextSchoolDay(now, se.h, se.m, 90, days);
       const end = atTime(day, se.h, se.m);
       const earliest = addMin(end, -this.settings.endLead);
       q.push(query(earliest, false));
       q.push(query(addMin(earliest, 30), false));
       q.push(query(addMin(earliest, 70), false));
-      ctx = { mode: "end", day, end, earliest, regular: addMin(end, LEAVE_BUFFER), now };
+      ctx = { mode: "end", day, end, earliest, regular: addMin(end, LEAVE_BUFFER + walk), now, walk, walkAfter };
+    }
+    if (this.provider.gentle) {
+      // Eine breite Suche statt mehrerer kleiner
+      const at = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : addMin(now, -30);
+      const windowMin = ctx.mode === "start" ? Math.max(30, this.settings.startLead - 10) : 120;
+      return { q: [{ ...query(at, false), windowMin }], ctx, from };
     }
     return { q, ctx, from };
   }
@@ -290,6 +323,7 @@ export class Engine {
 
   async load(): Promise<void> {
     const my = ++this.loadSeq;
+    this.loadedAt = Date.now();
     this.loading = true; this.setStatus("load", "Aktualisiere …"); this.notify();
     const { q, ctx, from } = this.plan();
     this.prefetchSegments(ctx, from);   // Teilstrecken schon während der Hauptsuche laden (Ergebnis liegt im SEG_CACHE)
@@ -311,7 +345,7 @@ export class Engine {
       try {
         const lines = new Set(conns.map(c => c.firstVehicle.line));
         const dests = new Set(conns.map(c => c.firstVehicle.dest));
-        const dep = await this.provider.departures(from, { limit: 40, types: ["SBAHN", "REGIONAL_BUS", "BUS"] });
+        const dep = await this.provider.departures(from, { limit: 40, types: [...new Set(["SBAHN", "REGIONAL_BUS", "BUS", ...conns.map(c => c.firstVehicle.type)])] });
         board = dep.filter(d => lines.has(d.label) && (dests.size === 0 || dests.has(d.destination))).slice(0, 8);
       } catch { board = null; }
       if (my !== this.loadSeq) return;
@@ -335,6 +369,7 @@ export class Engine {
       this.loading = false;
       if (viewChanged) this.cancelledList = [];
       this.rememberWatch(conns);
+      rememberConns(this.lastKey(), this.conns);
       this.renderedDir = this.dir;
       this.okStatus();
       this.emit(viewChanged);
@@ -361,7 +396,7 @@ export class Engine {
     } catch (e) {
       if (my !== this.loadSeq) return;
       this.error = e;
-      this.setStatus("err", `Keine Verbindung zur Auskunft (${this.provider.name})`);
+      this.setStatus("err", this.lastOk ? `Offline · Stand ${fmt(this.lastOk)}` : `Keine Verbindung zur Auskunft (${this.provider.name})`);
       this.loading = false;
       this.notify();
     } finally {
@@ -377,6 +412,8 @@ export class Engine {
     let sel = best;
     const now = new Date(), hero = this.heroSig ? conns.find(c => c.sig === this.heroSig) : undefined;
     if (!this.pickSig && ctx.mode === "now" && hero && hero !== best && hero.depReal <= now && hero.arrReal > now && !hero.cancelled) this.pickSig = hero.sig;
+    // Schon losgegangen: die gezeigte Fahrt behalten, auch wenn der Fußweg nun rechnerisch nicht mehr reicht
+    if (!this.pickSig && ctx.mode === "now" && ctx.walk && hero && hero !== best && hero.depReal > now && !hero.cancelled && !hero.risky && hero.depReal < addMin(now, ctx.walk)) sel = hero;
     if (this.pickSig) { const f = conns.find(c => c.sig === this.pickSig); if (f) sel = f; else this.pickSig = null; }
     const si = sel ? conns.indexOf(sel) : -1;
     this.heroSig = sel ? sel.sig : null;
@@ -461,6 +498,7 @@ export class Engine {
 
   /** Anschlüsse für eine angezeigte Verbindung laden (höchstens einmal pro Minute und Umsteigehalt) */
   private ensureSegAlts(c: Conn, t: { afterIdx: number; toIdx: number }): void {
+    if (this.provider.gentle) return;
     const prev = c.legs[t.afterIdx], next = c.legs[t.toIdx], key = this.segKey(c, t), pair = this.pairKey();
     if (!prev.toId) return;
     let e = this.SEGALT.get(key);
@@ -490,7 +528,7 @@ export class Engine {
       if (!prev.toId) return;
       const key = this.altKey(prev);
       let e = this.ALT.get(key);
-      if (e && (e.pending || Date.now() - (e.t || 0) < 55000)) return;
+      if (e && (e.pending || Date.now() - (e.t || 0) < (this.provider.gentle ? 5 * 60000 : 55000))) return;
       if (!e) this.ALT.set(key, e = { list: [] });
       e.pending = true;
       const entry = e;
@@ -580,6 +618,7 @@ export class Engine {
   }
   /** Teilstrecken der zuletzt genutzten Wege vorab abfragen, parallel zur Hauptsuche; segment() merkt sich die Antworten */
   private prefetchSegments(ctx: Ctx, from: string): void {
+    if (this.provider.gentle) return;
     try {
       const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
       const last = ctx.mode === "start" ? ctx.latest! : addMin(start, 60);
@@ -588,6 +627,7 @@ export class Engine {
   }
   /** Fahrten ergänzen, die in der Suche über die ganze Strecke fehlen */
   private async segmentExtras(ctx: Ctx, conns: Conn[], from: string): Promise<Conn[]> {
+    if (this.provider.gentle) return [];
     const dest = this.destId;
     const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
     const last = ctx.mode === "start" ? ctx.latest! : new Date(Math.max(+addMin(start, 60), ...conns.map(c => +c.depPlan)));
@@ -626,7 +666,7 @@ export class Engine {
   }
   private async findCancelled(ctx: Ctx, conns: Conn[], from: string): Promise<GoneEntry[]> {
     const watch = (this.watchAll()[this.pairKey()] || []).map(w => { const [stop, line, dest, type] = w.split("|"); return { stop, line, dest, type }; });
-    const stops = [...new Set([dhidOf(from), ...watch.map(w => w.stop)])].filter((x): x is string => !!x).slice(0, 8);
+    const stops = [...new Set([this.provider.stationKey(from), ...watch.map(w => w.stop)])].filter((x): x is string => !!x).slice(0, this.provider.gentle ? 3 : 8);
     const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
     const end = ctx.mode === "start" ? ctx.deadline! : new Date(Math.max(+addMin(start, 120), ...conns.map(c => +c.depPlan)));
     const offset = Math.max(0, Math.floor((+start - Date.now()) / 60000));
@@ -649,7 +689,7 @@ export class Engine {
     if (dbConf()) {
       const sStops = stops.filter(id => watch.some(w => w.stop === id && w.type === "SBAHN")).slice(0, 4);
       const dbEnd = new Date(Math.min(+end, +start + 8 * 3600000 - 60000));
-      const boards = await Promise.allSettled(sStops.map(id => dbBoard("dp", [id], start, dbEnd)));
+      const boards = await Promise.allSettled(sStops.map(id => dbBoard("dp", [dhidOf(id) || id], start, dbEnd)));
       boards.forEach((r, i) => {
         if (r.status !== "fulfilled") { console.warn("DB-Ausfälle:", r.reason); return; }
         const idx = boardIndex(r.value, "dp"), stop = sStops[i];
@@ -667,7 +707,7 @@ export class Engine {
     }
     // Haltestellennamen, die in keiner aktuellen Verbindung vorkommen, nachschlagen
     const known = [...this.settings.startStops, ...this.settings.endStops];
-    out.forEach(x => { if (!x.from) x.from = (known.find(k => dhidOf(k.id) === x.stop) || { name: "" }).name; });
+    out.forEach(x => { if (!x.from) x.from = (known.find(k => this.provider.stationKey(k.id) === x.stop) || { name: "" }).name; });
     return [...out.values()];
   }
 

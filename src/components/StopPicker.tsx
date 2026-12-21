@@ -94,7 +94,7 @@ export function StopList({ provider, kind, list, onChange }: { provider: Transit
         ))}
       </div>
       {list.length < MAX_STOPS && (
-        <button type="button" className="addstop" onClick={() => { setFocusLast(true); onChange([...list, null]); }}>+ weiterer {label.toLowerCase() === "start" ? "Start" : "Ziel"}</button>
+        <button type="button" className="addstop" onClick={() => { setFocusLast(true); onChange([...list, null]); }}>+ {kind === "start" ? "Start hinzufügen" : "Ziel hinzufügen"}</button>
       )}
     </>
   );

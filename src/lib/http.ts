@@ -21,22 +21,22 @@ class HttpError extends Error {
   constructor(public status: number) { super("HTTP " + status); }
 }
 
-async function attempt<T>(url: string, timeoutMs: number): Promise<T> {
+async function attempt<T>(url: string, timeoutMs: number, init?: RequestInit): Promise<T> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    const r = await fetch(url, { ...init, signal: ctrl.signal, headers: { Accept: "application/json" } });
     if (!r.ok) throw new HttpError(r.status);
     return await r.json();
   } finally { clearTimeout(t); }
 }
 
-export async function getJSON<T = any>(url: string, timeoutMs = 12000): Promise<T> {
+export async function getJSON<T = any>(url: string, timeoutMs = 12000, init?: RequestInit): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i <= RETRIES; i++) {
     await slot();
     try {
-      return await attempt<T>(url, timeoutMs);
+      return await attempt<T>(url, timeoutMs, init);
     } catch (e) {
       lastErr = e;
       // 4xx außer 408/429 sind endgültig (falsche Anfrage), alles andere ist einen weiteren Versuch wert

@@ -101,7 +101,7 @@ export const dbCancelled = (d: any): boolean => !!(d.cancelled || (d.journeyInfo
 /** Sucht den passenden Eintrag: gleiche Linie und Sollzeit, gleiche Haltestelle, passende Richtung */
 export function dbMatch(idx: BoardIndex, l: Leg, kind: Kind): DbEntry | null {
   const when = kind === "dp" ? l.depPlan : l.arrPlan;
-  const dhid = kind === "dp" ? l.fromId : l.toId;
+  const dhid = dhidOf(kind === "dp" ? l.fromId : l.toId);
   const station = kind === "dp" ? l.from : l.to;
   const line = lineKey(l.line);
   let cands = idx.list.filter(d => {
@@ -138,7 +138,7 @@ export async function dbCompare(conns: Conn[], onStatus?: () => void): Promise<b
   if (!legs.length) { dbState.status = "ok"; dbState.lastErr = null; return false; }
   const jobs: Promise<boolean>[] = [];
   for (const kind of ["dp", "ar"] as Kind[]) {
-    const ids = [...new Set(legs.map(l => kind === "dp" ? l.fromId : l.toId).filter((x): x is string => !!x))].slice(0, 15);
+    const ids = [...new Set(legs.map(l => dhidOf(kind === "dp" ? l.fromId : l.toId)).filter((x): x is string => !!x))].slice(0, 15);
     if (!ids.length) continue;
     const times = legs.map(l => +(kind === "dp" ? l.depPlan : l.arrPlan));
     const from = new Date(Math.min(...times) - 5 * 60000);

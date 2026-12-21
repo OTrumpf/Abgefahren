@@ -13,15 +13,25 @@ export function atTime(day: Date, h: number, m: number): Date {
   return d;
 }
 
-export function nextSchoolDay(now: Date, h: number, m: number, graceMin: number): Date {
+export function nextSchoolDay(now: Date, h: number, m: number, graceMin: number, days?: number[]): Date {
+  const active = (x: Date) => days?.length ? days.includes(x.getDay()) : isWeekday(x);
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   for (let i = 0; i < 8; i++) {
     const t = atTime(d, h, m);
-    if (isWeekday(d) && addMin(t, graceMin) > now) return d;
+    if (active(d) && addMin(t, graceMin) > now) return d;
     d.setDate(d.getDate() + 1);
   }
   return d;
+}
+
+/** Wochentage kurz: „Mo–Fr“, „täglich“ oder „Di, Do“ */
+export function daysText(days: number[]): string {
+  const names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  const idx = [...new Set(days.map(d => (d + 6) % 7))].sort((a, b) => a - b);
+  if (idx.length === 7) return "täglich";
+  const run = idx.length > 2 && idx[idx.length - 1] - idx[0] === idx.length - 1;
+  return run ? `${names[idx[0]]}–${names[idx[idx.length - 1]]}` : idx.map(i => names[i]).join(", ");
 }
 
 export function isoLocal(d: Date): string {
@@ -30,7 +40,8 @@ export function isoLocal(d: Date): string {
 }
 
 /** Haltestellennamen für Überschriften: "Dachau Bahnhof" → "Dachau Bf", "Weichs, Realschule" → "Realschule Weichs" */
-export function stopTitle(name: string): string {
+export function stopTitle(name: string, place = ""): string {
+  if (place && /^(Haupt)?bahnhof$/i.test(name)) name = `${place} ${name}`;   // „Hauptbahnhof“ allein sagt nicht, in welcher Stadt
   const n = String(name || "").replace(/\bBahnhof\b/g, "Bf").replace(/\bHauptbahnhof\b/g, "Hbf");
   const i = n.indexOf(", ");
   return i > 0 ? `${n.slice(i + 2)} ${n.slice(0, i)}` : n;

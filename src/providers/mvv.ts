@@ -5,11 +5,14 @@ import { dhidOf } from "../lib/dhid";
 import { safeDecode } from "../lib/geo";
 import { addMin, diffMin } from "../lib/format";
 
-// Inoffizielle MVG-Schnittstelle, deckt den gesamten MVV ab. Erlaubt Browser-Anfragen (CORS).
+// Inoffizielle MVG-Schnittstelle. Deckt neben dem MVV ganz Bayern ab, teils mit Echtzeit (geprüft am 21.12.2026 u. a. für
+// Nürnberg, Augsburg, Ingolstadt, Regensburg, Landshut, Würzburg). Außerhalb Bayerns kennt sie keine Haltestellen. Erlaubt Browser-Anfragen (CORS).
 // Die MVV-EFA-Schnittstelle erlaubt keine Browser-Anfragen und wird deshalb nicht verwendet.
 const API = "https://www.mvg.de/api/bgw-pt/v3";
 const ALL_TYPES = "SBAHN,REGIONAL_BUS,BUS,BAHN,UBAHN,TRAM,RUFTAXI";
 const TYPE_NAMES: Record<string, string> = { SBAHN: "S-Bahn", UBAHN: "U-Bahn", TRAM: "Tram", BUS: "Bus", REGIONAL_BUS: "Regionalbus", BAHN: "Bahn" };
+
+const isBavarian = (id: string) => /^de:09\d+:\d+/.test(id);
 
 const ll = (o: any): LatLng | null => (o && isFinite(o.latitude) && isFinite(o.longitude)) ? [o.latitude, o.longitude] : null;
 
@@ -48,15 +51,16 @@ export function normalizeDeparture(d: any): Departure {
   };
 }
 
-export const mvv: TransitProvider = {
-  id: "mvv",
-  name: "MVV",
-  longName: "Münchner Verkehrs- und Tarifverbund",
-  region: "München und Umland",
-  sourceNote: "MVG/MVV-Fahrplanauskunft (www.mvg.de, inoffizielle Schnittstelle, nur für private Nutzung)",
-  officialUrl: "https://www.mvv-muenchen.de/",
-  officialLabel: "mvv-muenchen.de",
-  isValidStopId: id => /^de:09\d+:\d+/.test(id),
+interface MvgRegion { id: string; name: string; longName: string; region: string; officialUrl: string }
+
+/** Verbund auf Basis der MVG-Schnittstelle (nur Bayern) */
+export function mvgProvider(r: MvgRegion): TransitProvider {
+  return {
+  ...r,
+  sourceNote: `Fahrplanauskunft der MVG (www.mvg.de, inoffizielle Schnittstelle, nur für private Nutzung)${r.id === "mvv" ? "" : `. Sie liefert auch Fahrten im Gebiet ${r.region}`}`,
+  officialLabel: new URL(r.officialUrl).hostname.replace(/^www\./, ""),
+  stationKey: dhidOf,
+  isValidStopId: isBavarian,
 
   async searchStops(query, signal): Promise<StopHit[]> {
     const r = await fetch(`${API}/locations?query=${encodeURIComponent(query)}`, { signal, headers: { Accept: "application/json" } });
@@ -66,7 +70,7 @@ export const mvv: TransitProvider = {
     const seen = new Set<string>(), out: StopHit[] = [];
     for (const it of arr) {
       const id = it.globalId || it.stationGlobalId;
-      if (!id || seen.has(id) || (it.type && it.type !== "STATION") || !mvv.isValidStopId(id)) continue;
+      if (!id || seen.has(id) || (it.type && it.type !== "STATION") || !isBavarian(id)) continue;
       seen.add(id);
       out.push({ id, name: it.name || it.place || id, place: it.place || "", types: (it.transportTypes || []).map((t: string) => TYPE_NAMES[t] || "").filter(Boolean) });
       if (out.length >= 8) break;
@@ -89,4 +93,13 @@ export const mvv: TransitProvider = {
     const res = await getJSON<any[]>(`${API}/departures?globalId=${encodeURIComponent(stopId)}&limit=${q.limit}${off}&transportTypes=${types}`);
     return (res || []).map(normalizeDeparture);
   }
-};
+  };
+}
+
+export const mvv = mvgProvider({ id: "mvv", name: "MVV", longName: "Münchner Verkehrs- und Tarifverbund", region: "München und Umland", officialUrl: "https://www.mvv-muenchen.de/" });
+/** Weitere Netze in Bayern über dieselbe Schnittstelle */
+export const BAVARIA = [
+  mvgProvider({ id: "vgn", name: "VGN", longName: "Verkehrsverbund Großraum Nürnberg", region: "Nürnberg, Fürth, Erlangen", officialUrl: "https://www.vgn.de/" }),
+  mvgProvider({ id: "avv-augsburg", name: "AVV", longName: "Augsburger Verkehrs- und Tarifverbund", region: "Augsburg", officialUrl: "https://www.avv-augsburg.de/" }),
+  mvgProvider({ id: "bayern", name: "Bayern", longName: "Bus und Bahn in ganz Bayern", region: "Bayern, alle Orte", officialUrl: "https://www.bayern-fahrplan.de/" })
+];

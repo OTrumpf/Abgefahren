@@ -1,11 +1,12 @@
 import type { TransitProvider } from "./types";
-import { mvv } from "./mvv";
+import { BAVARIA, mvv } from "./mvv";
+import { REGIONS } from "./regions";
 
 /**
- * Verfügbare Verkehrsverbünde. Ein weiterer Verbund (z. B. HVV, VBB, KVV) kommt hinzu, indem man
- * ein `TransitProvider`-Objekt schreibt (siehe providers/mvv.ts) und es hier einträgt.
+ * Verfügbare Verkehrsverbünde. Ein weiterer Verbund kommt hinzu, indem man
+ * ihn in regions.ts einträgt (Daten von Transitous) oder ein eigenes `TransitProvider`-Objekt schreibt (siehe providers/mvv.ts).
  */
-export const PROVIDERS: TransitProvider[] = [mvv];
+export const PROVIDERS: TransitProvider[] = [mvv, ...BAVARIA, ...REGIONS];
 export const DEFAULT_PROVIDER_ID = mvv.id;
 
 export function getProvider(id: string | undefined): TransitProvider {

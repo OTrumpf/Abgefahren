@@ -1,25 +1,28 @@
 import { useState } from "react";
 import type { ModeId, Settings } from "../types";
 import { emptyDraft, termsOf } from "../lib/settings";
-import { stopTitle } from "../lib/format";
+import { daysText, stopTitle } from "../lib/format";
 import { getProvider } from "../providers";
+import { defaultIcon } from "../lib/trips";
+import { TripGlyph } from "./Icons";
 import { InstallHint } from "./InstallHint";
-import { Draft, ModeField, ProviderField, StopFields, TimeFields, draftToSettings, validateDraft } from "./Fields";
+import { Draft, ModeField, PRESETS, ProviderField, StopFields, TimeFields, draftToSettings, validateDraft } from "./Fields";
 
 const STEPS = 5;
 const logo = `${import.meta.env.BASE_URL}icon.svg`;
 
 /** Auswahl auf der Startseite: legt die Art des Wegs und passende Vorgaben für die nächsten Seiten fest */
-const ROLES: { mode: ModeId; title: string; text: string; preset: Partial<Pick<Settings, "schoolStart" | "schoolEnd" | "startLead" | "endLead">> }[] = [
-  { mode: "schule", title: "Schüler", text: "Pünktlich zum Unterricht, auch wenn die S-Bahn wackelt, und wieder heim nach Schulschluss.", preset: { schoolStart: "08:00", schoolEnd: "13:00", startLead: 90, endLead: 15 } },
-  { mode: "pendeln", title: "Pendler", text: "Längere Fahrten mit mehreren Verkehrsmitteln: Anschlüsse im Blick, Alternativen mit einem Tipp.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15 } },
-  { mode: "arbeit", title: "Berufstätige", text: "Jeden Tag derselbe Weg, jeden Tag die passende Verbindung, ohne lange zu suchen.", preset: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15 } }
+const ROLES: { mode: ModeId; title: string; text: string }[] = [
+  { mode: "schule", title: "Schüler", text: "Pünktlich zum Unterricht und nach Schulschluss wieder heim." },
+  { mode: "pendeln", title: "Pendler", text: "Längere Fahrten mit Umstiegen, Anschlüsse immer im Blick." },
+  { mode: "arbeit", title: "Berufstätige", text: "Jeden Tag derselbe Weg, jeden Tag die passende Verbindung." },
+  { mode: "termin", title: "Regelmäßiger Termin", text: "Arzt, Training oder Musikschule an festen Tagen." }
 ];
 
 /** Einführung beim ersten Aufruf: Zweck der App, dann Schritt für Schritt durch die Einstellungen (ohne DB-Schlüssel) */
 export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void; initial?: Settings }) {
   const [step, setStep] = useState(0);
-  const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : { ...emptyDraft(), ...ROLES[0].preset });
+  const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : { ...emptyDraft(), ...PRESETS.schule });
   const [err, setErr] = useState("");
   const set = (p: Partial<Draft>) => { setD(x => ({ ...x, ...p })); setErr(""); };
   const t = termsOf(d.mode);
@@ -37,9 +40,10 @@ export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void;
     const s = draftToSettings(d);
     return [
       ["Art des Wegs", t.name],
-      ["Verkehrsverbund", `${provider.name} · ${provider.region}`],
-      ["Start", s.startStops.map(x => stopTitle(x.name)).join(", ")],
-      ["Ziel", s.endStops.map(x => stopTitle(x.name)).join(", ")],
+      ["Verkehrsnetz", `${provider.name}, ${provider.region}`],
+      ["Start", s.startStops.map(x => stopTitle(x.name, x.place)).join(", ")],
+      ["Ziel", s.endStops.map(x => stopTitle(x.name, x.place)).join(", ")],
+      ["Tage", daysText(s.days)],
       [t.begin, s.schoolStart + " Uhr"], [t.end, s.schoolEnd + " Uhr"]
     ];
   };
@@ -52,19 +56,19 @@ export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void;
 
       <div className="onb-body form">
         {step === 0 && <>
-          <img className="onb-logo" src={logo} alt="Abgefahren: ein neonfarbener Bus von vorn" />
-          <h1 style={{ textAlign: "center" }}>Abgefahren</h1>
-          <p className="lead" style={{ textAlign: "center" }}>Dein Weg mit S-Bahn, U-Bahn und Bus, live und auf einen Blick.</p>
-          <p>Abgefahren zeigt dir die beste Verbindung für deinen täglichen Weg: Abfahrts- und Ankunftszeiten, aktuelle Verspätungen, Umstiege mit Fußweg und Puffer und die Frage, die wirklich zählt: <b>Erreiche ich meinen Anschluss noch?</b> Fällt eine Fahrt aus oder kommt die S-Bahn mal wieder zu spät, siehst du sofort die Alternativen.</p>
+          <img className="onb-logo" src={logo} alt="" />
+          <h1>Abgefahren</h1>
+          <p className="lead">Deine Wege mit Bus und Bahn, live und auf einen Blick.</p>
+          <p>Die App kennt deine Strecken und zeigt sofort die beste Verbindung, mit aktuellen Verspätungen und der Antwort auf die Frage, die wirklich zählt: <b>Erreiche ich meinen Anschluss noch?</b></p>
           <div className="onb-for" role="group" aria-label="Ich bin">
             {ROLES.map(r => (
-              <button key={r.mode} type="button" aria-pressed={d.mode === r.mode} onClick={() => set({ mode: r.mode, ...r.preset })}>
-                <b>{r.title}</b><span>{r.text}</span>
+              <button key={r.mode} type="button" aria-pressed={d.mode === r.mode} onClick={() => set({ mode: r.mode, ...PRESETS[r.mode] })}>
+                <TripGlyph icon={defaultIcon(r.mode)} size={26} /><b>{r.title}</b><span>{r.text}</span>
               </button>
             ))}
           </div>
-          <p className="hint" style={{ textAlign: "center" }}>Tippe auf das, was zu dir passt. Das ist die Vorauswahl für die nächste Seite, du kannst sie dort ändern.</p>
-          <p className="hint">In wenigen Schritten richtest du deinen Weg ein. Die Angaben bleiben nur auf diesem Gerät gespeichert.</p>
+          <p className="hint">Womit möchtest du anfangen? Weitere Strecken legst du später mit einem Tipp an.</p>
+          <p className="hint">Deine Angaben bleiben nur auf diesem Gerät.</p>
           <InstallHint />
         </>}
 
@@ -90,7 +94,7 @@ export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void;
         {step === 4 && <>
           <h2 className="onb-h">Alles bereit</h2>
           <ul className="summary">{summary().map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul>
-          <p className="hint">Du kannst alles jederzeit über das Zahnrad ändern. Dort findest du auch den optionalen Abgleich mit der Deutschen Bahn (DB-Schlüssel) und das Impressum.</p>
+          <p className="hint">Über das Plus neben deiner Strecke legst du weitere an, zum Beispiel für die Arbeit oder den Arzt. Ändern kannst du alles über das Zahnrad.</p>
         </>}
 
         <div className="hint" role="alert" style={{ color: "var(--bad)" }}>{err}</div>

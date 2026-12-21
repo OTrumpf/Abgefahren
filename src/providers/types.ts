@@ -6,6 +6,8 @@ export interface RouteQuery {
   when: Date;
   /** true: `when` ist die gewünschte Ankunftszeit */
   arrival: boolean;
+  /** Länge des Suchfensters in Minuten (nur Quellen mit `gentle`) */
+  windowMin?: number;
 }
 
 export interface DepartureQuery {
@@ -18,7 +20,7 @@ export interface DepartureQuery {
 /**
  * Ein Verkehrsverbund bzw. eine Auskunftsquelle. Alles, was nur für einen Verbund gilt
  * (Schnittstelle, Haltestellen-IDs, Verkehrsmittel-Namen), steckt hinter diesem Interface.
- * Haltestellen-IDs sollen DHIDs sein (z. B. "de:09174:6800"), damit der DB-Abgleich funktioniert.
+ * Haltestellen-IDs sollen eine DHID enthalten (z. B. "de:09174:6800"), damit der DB-Abgleich funktioniert.
  */
 export interface TransitProvider {
   id: string;
@@ -33,6 +35,12 @@ export interface TransitProvider {
   /** Offizielle Auskunft zum Gegenprüfen */
   officialUrl: string;
   officialLabel: string;
+  /** Sichtbarer Verweis auf die Datenquelle, falls die Quelle ihn verlangt */
+  attribution?: { label: string; url: string };
+  /** Quelle bittet um wenige Abfragen: eine breite Suche statt vieler kleiner, selteneres Auffrischen */
+  gentle?: boolean;
+  /** Haltestellen-ID so, wie sie in `Leg.fromId`/`toId` steht (ohne Steig) */
+  stationKey(id: string): string | null;
   /** Gehört die Haltestellen-ID zu diesem Verbund? */
   isValidStopId(id: string): boolean;
   searchStops(query: string, signal?: AbortSignal): Promise<StopHit[]>;

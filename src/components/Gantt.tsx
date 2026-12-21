@@ -3,7 +3,7 @@ import type { Conn, Ctx } from "../types";
 import { connStatus } from "../lib/conn";
 import { legCancelled } from "../lib/db";
 import { diffMin, fmt } from "../lib/format";
-import { colorVar, WalkIcon } from "./common";
+import { colorVar, legendType, VEHICLE_TYPES, WalkIcon } from "./common";
 import { axisLabels } from "../lib/axis";
 import { termsOf } from "../lib/settings";
 import type { ModeId } from "../types";
@@ -111,8 +111,7 @@ export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best
       </div>
       <div className="ghint">Seitlich wischen, um den Zeitstrahl zu verschieben.</div>
       <div className="legend">
-        <span><i style={{ background: "var(--s2)" }} />S-Bahn</span>
-        <span><i style={{ background: "var(--bus)" }} />Regionalbus</span>
+        {VEHICLE_TYPES.filter(([t]) => conns.some(c => c.legs.some(l => legendType(l.type) === t))).map(([t, n]) => <span key={t}><i style={{ background: colorVar(t) }} />{n}</span>)}
         <span><i style={{ background: "repeating-linear-gradient(90deg,var(--walk) 0 3px,transparent 3px 6px)" }} /><WalkIcon /></span>
         <span><i style={{ background: "var(--bad)", height: 3 }} />Verspätung</span>
         <span><i style={{ background: "color-mix(in srgb,var(--accent) 30%,transparent)" }} />beste Verbindung</span>

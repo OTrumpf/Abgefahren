@@ -1,7 +1,7 @@
 import type { LatLng } from "../types";
 
-export function decodePolyline(str: string): LatLng[] {
-  const pts: LatLng[] = [];
+export function decodePolyline(str: string, precision = 5): LatLng[] {
+  const pts: LatLng[] = [], f = 10 ** precision;
   let i = 0, lat = 0, lng = 0;
   while (i < str.length) {
     for (const k of [0, 1]) {
@@ -10,7 +10,7 @@ export function decodePolyline(str: string): LatLng[] {
       const d = (result & 1) ? ~(result >> 1) : (result >> 1);
       if (k === 0) lat += d; else lng += d;
     }
-    pts.push([lat / 1e5, lng / 1e5]);
+    pts.push([lat / f, lng / f]);
   }
   return pts;
 }
