@@ -85,12 +85,14 @@ export function pickBest(conns: Conn[], ctx: Ctx): Conn | null {
   const usable = conns.filter(c => !c.cancelled && !c.risky);
   const main = usable.filter(c => !c.extra);   // ergänzte Fahrten nur empfehlen, wenn sonst nichts geht
   let pool = main.length ? main : usable.length ? usable : conns;
+  const walk = ctx.walk || 0;
+  if (ctx.mode === "now" && walk) { const reach = pool.filter(c => c.depReal >= addMin(ctx.now, walk)); if (reach.length) pool = reach; }
   if (ctx.mode === "now") { const fut = pool.filter(c => c.depReal >= addMin(ctx.now, -1)); if (fut.length) pool = fut; }
   if (!pool.length) return null;
   const arrFirst = (a: Conn, b: Conn) => (b.arrReal < a.arrReal || (+b.arrReal === +a.arrReal && b.depReal > a.depReal)) ? b : a;
   if (ctx.mode === "start") {
     const latest = ctx.latest!;
-    const onTime = pool.filter(c => c.arrReal <= latest && c.depReal >= ctx.now);
+    const onTime = pool.filter(c => c.arrReal <= latest && c.depReal >= addMin(ctx.now, walk));
     const cand = onTime.length ? onTime : pool.filter(c => c.arrReal <= latest);
     if (cand.length) return cand.reduce((a, b) => (b.depReal > a.depReal || (+b.depReal === +a.depReal && b.arrReal < a.arrReal)) ? b : a);
     return pool.reduce((a, b) => b.arrReal < a.arrReal ? b : a);
@@ -106,7 +108,7 @@ export interface ConnStatus { cls: "ok" | "warn" | "bad" | "info"; txt: string }
 export function connStatus(c: Conn, ctx: Ctx): ConnStatus {
   if (c.cancelled) return { cls: "bad", txt: "Ausfall" };
   if (c.risky) return { cls: "bad", txt: "Anschluss gefährdet" };
-  if (ctx.mode === "start" && c.arrReal > ctx.deadline!) return { cls: "bad", txt: "zu spät" };
+  if (ctx.mode === "start" && addMin(c.arrReal, ctx.walkAfter || 0) > ctx.deadline!) return { cls: "bad", txt: "zu spät" };
   if (ctx.mode === "start" && c.arrReal > ctx.latest!) return { cls: "warn", txt: "sehr knapp" };
   if (c.tight) return { cls: "warn", txt: "Umstieg knapp" };
   if ((ctx.mode !== "start" && c.depReal < ctx.now) || dbDone(c.firstVehicle, "dp")) return { cls: "info", txt: c.arrReal > new Date() ? "unterwegs" : "abgefahren" };
@@ -115,6 +117,9 @@ export function connStatus(c: Conn, ctx: Ctx): ConnStatus {
   if (!c.transfers.length) return { cls: "ok", txt: "" };
   return { cls: "ok", txt: "Anschluss passt" };
 }
+
+/** Wann man losgehen muss: Abfahrt minus Fußweg zur ersten Haltestelle; null ohne eingestellten Fußweg */
+export const leaveAt = (c: Conn, ctx: Ctx): Date | null => ctx.walk ? addMin(c.depReal, -ctx.walk) : null;
 
 /** Fortschritt einer Fahrt: 0 = noch nicht abgefahren, 1 = angekommen */
 /** Ist man gerade im Umstieg? Zwischen Ankunft des vorherigen und Abfahrt des nächsten Fahrzeugs (Echtzeit). */

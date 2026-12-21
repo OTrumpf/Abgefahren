@@ -1,11 +1,19 @@
 import type { ModeId, Settings, Stop } from "../types";
 import { PROVIDERS, getProvider } from "../providers";
 import { MODES, MODE_IDS, parseHM, termsOf } from "../lib/settings";
-import { minusTime } from "../lib/format";
+import { daysText, minusTime } from "../lib/format";
 import { StopList } from "./StopPicker";
 
 /** Entwurf der Einstellungen im Dialog bzw. in der Einführung (Haltestellen noch nicht alle gewählt) */
 export interface Draft extends Omit<Settings, "startStops" | "endStops"> { startStops: (Stop | null)[]; endStops: (Stop | null)[] }
+
+/** Vorgaben je Art des Wegs für Einführung und neue Strecken */
+export const PRESETS: Record<ModeId, Pick<Settings, "schoolStart" | "schoolEnd" | "startLead" | "endLead" | "days">> = {
+  schule: { schoolStart: "08:00", schoolEnd: "13:00", startLead: 90, endLead: 15, days: [1, 2, 3, 4, 5] },
+  arbeit: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15, days: [1, 2, 3, 4, 5] },
+  pendeln: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15, days: [1, 2, 3, 4, 5] },
+  termin: { schoolStart: "14:00", schoolEnd: "15:00", startLead: 90, endLead: 0, days: [new Date().getDay()] }
+};
 
 type Patch = (p: Partial<Draft>) => void;
 
@@ -13,7 +21,7 @@ export function ModeField({ d, set }: { d: Draft; set: Patch }) {
   return (
     <fieldset>
       <legend>Art des Wegs</legend>
-      <div className="seg" role="group" aria-label="Art des Wegs">
+      <div className="seg wrap4" role="group" aria-label="Art des Wegs">
         {MODE_IDS.map(m => <button key={m} type="button" aria-pressed={d.mode === m} onClick={() => set({ mode: m as ModeId })}>{MODES[m].name}</button>)}
       </div>
     </fieldset>
@@ -24,12 +32,17 @@ export function ProviderField({ d, set }: { d: Draft; set: Patch }) {
   const provider = getProvider(d.providerId);
   return (
     <fieldset>
-      <legend>Verkehrsverbund</legend>
+      <legend>Verkehrsnetz</legend>
       {PROVIDERS.length > 1
-        ? <select aria-label="Verkehrsverbund" value={d.providerId} onChange={e => set({ providerId: e.target.value, startStops: [null], endStops: [null], startIdx: 0, endIdx: 0 })}>
-          {PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.name} · {p.region}</option>)}
+        ? <select aria-label="Verkehrsnetz" value={d.providerId} onChange={e => {
+          // Haltestellen behalten, wenn das neue Netz sie kennt (innerhalb Bayerns und außerhalb gibt es je eine gemeinsame Auskunft)
+          const p = getProvider(e.target.value), keep = (l: (Stop | null)[]) => { const k = l.filter(x => x && p.isValidStopId(x.id)); return k.length ? k : [null]; };
+          set({ providerId: p.id, startStops: keep(d.startStops), endStops: keep(d.endStops), startIdx: 0, endIdx: 0 });
+        }}>
+          {PROVIDERS.map(p => <option key={p.id} value={p.id}>{p.region}{p.id === "bayern" || p.id === "de" ? "" : ` (${p.name})`}</option>)}
         </select>
-        : <div><b>{provider.name}</b> · {provider.longName}<div className="hint">{provider.region}. Weitere Verkehrsverbünde sind vorbereitet.</div></div>}
+        : <div><b>{provider.name}</b> · {provider.longName}</div>}
+      <p className="hint">{provider.longName}. {provider.gentle ? "Verspätungen erscheinen, soweit der Verbund sie veröffentlicht." : provider.id === "mvv" ? "Mit Echtzeit für S-Bahn, U-Bahn, Tram und Bus." : "Verspätungen erscheinen, soweit sie gemeldet werden. Gib bei der Suche den Ort mit an, z. B. „Nürnberg Plärrer“."}</p>
     </fieldset>
   );
 }
@@ -46,7 +59,7 @@ export function StopFields({ d, set }: { d: Draft; set: Patch }) {
       <legend>Ziel (bis zu 3)</legend>
       <StopList provider={provider} kind="end" list={d.endStops} onChange={endStops => set({ endStops })} />
     </fieldset>
-    <div className="hint">„{t.hin}“ fährt vom Start zum Ziel, „{t.rueck}“ zurück. Bei mehreren Punkten wechselst du über das Auswahlfeld in der Überschrift. Es werden nur Haltestellen der {provider.name}-Fahrplanauskunft angeboten.</div>
+    <div className="hint">„{t.hin}“ fährt vom Start zum Ziel, „{t.rueck}“ zurück. Bei mehreren Punkten wechselst du über das Auswahlfeld in der Überschrift.</div>
   </>;
 }
 
@@ -57,11 +70,30 @@ export function RouteFields({ d, set }: { d: Draft; set: Patch }) {
 export function TimeFields({ d, set }: { d: Draft; set: Patch }) {
   const t = termsOf(d.mode);
   const st = parseHM(d.schoolStart, { h: 7, m: 55 }), en = parseHM(d.schoolEnd, { h: 12, m: 45 });
+  const toggle = (day: number) => { const n = d.days.includes(day) ? d.days.filter(x => x !== day) : [...d.days, day].sort(); if (n.length) set({ days: n }); };
   return <>
+    <fieldset>
+      <legend>Tage</legend>
+      <div className="days" role="group" aria-label="Wochentage">
+        {([[1, "Mo", "Montag"], [2, "Di", "Dienstag"], [3, "Mi", "Mittwoch"], [4, "Do", "Donnerstag"], [5, "Fr", "Freitag"], [6, "Sa", "Samstag"], [0, "So", "Sonntag"]] as const).map(([n, s, l]) =>
+          <button key={n} type="button" aria-label={l} aria-pressed={d.days.includes(n)} onClick={() => toggle(n)}>{s}</button>)}
+      </div>
+      <p className="hint">Fahrten für {t.begin} und {t.end} werden für den nächsten dieser Tage gesucht ({daysText(d.days)}).</p>
+    </fieldset>
     <fieldset>
       <legend>{t.period}</legend>
       <label>{t.begin}<input type="time" value={d.schoolStart} required onChange={e => set({ schoolStart: e.target.value })} /></label>
       <label>{t.end}<input type="time" value={d.schoolEnd} required onChange={e => set({ schoolEnd: e.target.value })} /></label>
+    </fieldset>
+    <fieldset>
+      <legend>Fußweg zur Haltestelle</legend>
+      <label>Von zu Hause zum Start
+        <span className="inrow"><input type="number" min={0} max={60} inputMode="numeric" value={Number.isFinite(d.walkStart) ? d.walkStart : ""} onChange={e => set({ walkStart: e.target.value === "" ? NaN : Number(e.target.value) })} /> <span>min</span></span>
+      </label>
+      <label>Von der Zielhaltestelle bis ans Ziel
+        <span className="inrow"><input type="number" min={0} max={60} inputMode="numeric" value={Number.isFinite(d.walkEnd) ? d.walkEnd : ""} onChange={e => set({ walkEnd: e.target.value === "" ? NaN : Number(e.target.value) })} /> <span>min</span></span>
+      </label>
+      <p className="hint">Damit sagt dir die App, wann du losgehen musst, und plant den Weg am Ziel ein. 0 lässt den Fußweg weg.</p>
     </fieldset>
     <fieldset>
       <legend>Angezeigte Verbindungen</legend>
@@ -99,6 +131,7 @@ export function draftToSettings(d: Draft, keepStart?: Stop, keepEnd?: Stop): Set
     ...d, startStops, endStops,
     startIdx: keep(startStops, keepStart), endIdx: keep(endStops, keepEnd),
     startLead: clamp(d.startLead, 20, 240, 110), endLead: clamp(d.endLead, 0, 120, 15),
+    walkStart: clamp(d.walkStart, 0, 60, 0), walkEnd: clamp(d.walkEnd, 0, 60, 0),
     dbProxy: d.dbProxy.trim(), dbId: d.dbId.trim(), dbKey: d.dbKey.trim()
   };
 }

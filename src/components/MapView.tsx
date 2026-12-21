@@ -4,13 +4,10 @@ import type { Conn, Leg, LatLng, Transfer } from "../types";
 import { fmt } from "../lib/format";
 import { pointAlong } from "../lib/geo";
 import { geo, geoSubscribe, geoVersion, startGeo } from "../lib/geoloc";
-import { WALK_SVG, WalkIcon } from "./common";
+import { colorName, legendType, VEHICLE_TYPES, WALK_SVG, WalkIcon } from "./common";
 
-const MAP_TYPES: [string, string, string][] = [["SBAHN", "S-Bahn", "--s2"], ["UBAHN", "U-Bahn", "--ubahn"], ["BUS", "Bus", "--bus"], ["TRAM", "Tram", "--tram"]];
 const tok = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
-function legColor(t: string) {
-  return t === "SBAHN" ? tok("--s2") : t === "UBAHN" ? tok("--ubahn") : t === "TRAM" ? tok("--tram") : (t === "BUS" || t === "REGIONAL_BUS") ? tok("--bus") : t === "PEDESTRIAN" ? tok("--walk") : tok("--muted");
-}
+const legColor = (t: string) => tok(colorName(t));
 const legPts = (l: Leg): LatLng[] => (l.poly && l.poly.length > 1) ? l.poly : ([l.fromLL, l.toLL].filter(Boolean) as LatLng[]);
 
 function arrowIcon(color: string, brg: number) {
@@ -146,12 +143,12 @@ export function MapView({ conn, transferIdx }: { conn: Conn; transferIdx?: numbe
 /** Karte mit Legende und Hinweis zum Standort */
 export function MapBox({ conn }: { conn: Conn }) {
   useSyncExternalStore(geoSubscribe, geoVersion);
-  const types = new Set(conn.legs.map(l => l.type === "REGIONAL_BUS" ? "BUS" : l.type));
+  const types = new Set(conn.legs.map(l => legendType(l.type)));
   return (
     <div className="mapbox">
       <MapView conn={conn} />
       <div className="maplegend">
-        {MAP_TYPES.filter(([t]) => types.has(t)).map(([t, n, v]) => <span key={t}><i style={{ background: `var(${v})` }} />{n}</span>)}
+        {VEHICLE_TYPES.filter(([t]) => types.has(t)).map(([t, n]) => <span key={t}><i style={{ background: `var(${colorName(t)})` }} />{n}</span>)}
         {types.has("PEDESTRIAN") && <span><i style={{ background: "repeating-linear-gradient(90deg,var(--walk) 0 4px,transparent 4px 7px)" }} /><WalkIcon /></span>}
         <span><b />Umstieg</span><span><s />Mein Standort</span>
       </div>

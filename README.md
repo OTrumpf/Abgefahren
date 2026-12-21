@@ -6,7 +6,15 @@ Live-Abfahrten, Umstiege und Verspätungen für den täglichen Weg mit S-Bahn un
 
 Statische Web-App (Vite, React, TypeScript), gehostet auf GitHub Pages: https://otrumpf.github.io/Abgefahren/
 
-Beim ersten Aufruf führt eine Einführung durch Zweck der App und alle Einstellungen. Die Einstellungen liegen nur im Browser (`localStorage`, Schlüssel `abgefahren-settings`). Den optionalen DB-Abgleich (Client-ID und Secret) richtest du nur unter Einstellungen → DB-Vergleich ein.
+## Was die App kann
+
+- **Mehrere Strecken** (bis zu 8), z. B. Schule, Arbeit, Zahnarzt: je eigene Haltestellen, Wochentage, Zeiten, Fußwege und eigenes Verkehrsnetz. Beim Öffnen erscheint die Strecke, die nach Tag und Uhrzeit passt (abschaltbar).
+- **Losgeh-Zeit:** Mit eingestelltem Fußweg zählt die App bis zum Losgehen herunter und empfiehlt nur erreichbare Fahrten.
+- **Verkehrsnetze:** ganz Bayern (MVV, VGN, AVV und alle übrigen Orte) über dieselbe MVG-Schnittstelle wie bisher, das übrige Deutschland über [Transitous](https://transitous.org).
+- **Weitergeben:** Verbindung als Text teilen oder mit Erinnerung in den Kalender legen; ganze Strecke als Link oder QR-Code (ohne Fußwege und DB-Zugang).
+- **Offline:** Die App öffnet ohne Empfang und zeigt die zuletzt geladenen Fahrten (bis 4 Stunden alt).
+
+Beim ersten Aufruf führt eine kurze Einführung zur ersten Strecke. Alles liegt nur im Browser (`localStorage`, Schlüssel `abgefahren-trips`; die aktive Strecke zusätzlich im früheren Schlüssel `abgefahren-settings`, der beim Update übernommen wird). Den optionalen DB-Abgleich richtest du unter Einstellungen → DB ein.
 
 ## Entwickeln
 
@@ -19,7 +27,7 @@ npm run test:coverage  # Tests mit Abdeckungsbericht
 npm run build      # Typprüfung + Produktions-Build nach dist/
 ```
 
-Die Live-Daten kommen direkt aus dem Browser von der MVG-Schnittstelle (`www.mvg.de/api/bgw-pt/v3`, CORS offen, inoffiziell, nur private Nutzung). Es werden keine Schlüssel im Repository gespeichert.
+Die Live-Daten kommen direkt aus dem Browser von der MVG-Schnittstelle (`www.mvg.de/api/bgw-pt/v3`, CORS offen, inoffiziell, nur private Nutzung). Sie deckt auch das übrige Bayern ab. Alle anderen Netze laufen über Transitous (MOTIS-API). Deren [Nutzungsregeln](https://transitous.org/api/) verlangen quelloffene, nicht kommerzielle Apps, sparsame Abfragen und einen Link auf die Quellen; deshalb stellt die App dort eine breite Suche statt vieler kleiner (`gentle` im `TransitProvider`). Es werden keine Schlüssel im Repository gespeichert.
 
 ## Tests und Qualitätssicherung
 
@@ -32,9 +40,11 @@ Die Live-Daten kommen direkt aus dem Browser von der MVG-Schnittstelle (`www.mvg
 
 | Pfad | Inhalt |
 | --- | --- |
-| `src/providers/` | Verkehrsverbünde hinter dem Interface `TransitProvider` (`mvv.ts`); Liste in `index.ts` |
+| `src/providers/` | Verkehrsverbünde hinter dem Interface `TransitProvider` (`mvv.ts`, `transitous.ts`); Verbünde in `regions.ts`, Liste in `index.ts` |
 | `src/engine/Engine.ts` | Planung, Laden, Teilstrecken, Anschlüsse, Ausfälle; Zustand für React über `useSnapshot` |
 | `src/lib/` | Verbindungslogik (`conn.ts`), DB-Abgleich (`db.ts`), Wetter, Geo, Einstellungen, Formatierung |
+| `src/lib/trips.ts` | Gespeicherte Strecken, automatische Auswahl, Strecken-Links |
+| `public/sw.js` | Offline-Start |
 | `src/components/` | Oberfläche: Hauptansicht, Karte (Leaflet), Zeitstrahl, Einstellungen, Einführung, Impressum |
 | `src/config/impressum.ts` | Name und Anschrift für das Impressum |
 | `db-proxy/worker.js` | optionaler Cloudflare-Worker als Proxy für die DB-Schnittstelle OpenBoards |
