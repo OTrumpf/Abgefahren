@@ -88,11 +88,13 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
             {selecting
               ? <ul className="triplist" aria-label="Strecken auswählen">
                 {store.trips.map(t => (
-                  <li key={t.id}>
+                  <li key={t.id} className={picked.includes(t.id) ? "picked" : undefined}>
                     <label className="triprow pickrow">
                       <input type="checkbox" checked={picked.includes(t.id)} onChange={() => togglePick(t.id)} aria-label={`${t.name} auswählen`} />
                       <span className="tripicon"><TripGlyph icon={t.icon} size={22} /></span>
-                      <div className="tripinfo"><b>{t.name}</b><span>{title(t.settings.startStops[t.settings.startIdx])} nach {title(t.settings.endStops[t.settings.endIdx])}</span></div>
+                      <span className="tripinfo"><b>{t.name}</b>
+                        <span>{title(t.settings.startStops[t.settings.startIdx])} nach {title(t.settings.endStops[t.settings.endIdx])}</span>
+                        <span>{daysText(t.settings.days)}, {t.settings.schoolStart} bis {t.settings.schoolEnd} Uhr, {getProvider(t.settings.providerId).name}</span></span>
                     </label>
                   </li>
                 ))}
@@ -118,7 +120,7 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
                   <button type="button" className="btn bad" onClick={() => { removeTrips(picked); stopSelecting(); }}>Löschen</button>
                   <button type="button" className="btn" onClick={() => setSureDel(false)}>Behalten</button></div>
                 : <>
-                  <button type="button" className="btn bad" disabled={!picked.length || allPicked} onClick={() => setSureDel(true)}>{picked.length ? `${picked.length} löschen` : "Löschen"}</button>
+                  <button type="button" className={`btn delbtn${picked.length ? " bad" : ""}`} disabled={!picked.length || allPicked} onClick={() => setSureDel(true)}>{picked.length ? (picked.length === 1 ? "1 Strecke löschen" : `${picked.length} Strecken löschen`) : "Strecken zum Löschen auswählen"}</button>
                   {allPicked && <p className="hint">Mindestens eine Strecke muss bleiben.</p>}
                 </>)
               : <button type="button" className="addstop" onClick={onAdd}>+ Neue Strecke</button>}
