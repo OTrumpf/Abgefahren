@@ -38,3 +38,15 @@ jobs:
         run: npm run test:coverage
       - name: Build
         run: npm run build
+
+  # Kurzbefehl „Termin an Abgefahren“ bauen und signieren (nur auf macOS möglich)
+  shortcut:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: shortcut/sign.sh "$RUNNER_TEMP/shortcut"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shortcut
+          path: ${{ runner.temp }}/shortcut/Termin-an-Abgefahren.shortcut

@@ -4,7 +4,7 @@ import { inHolidays, MAX_TRIPS } from "../lib/trips";
 import { Icon, TripGlyph } from "./Icons";
 
 /** Gespeicherte Strecken zum schnellen Wechseln */
-export function TripBar({ trips, active, onSelect, onAdd }: { trips: Trip[]; active: string; onSelect: (id: string) => void; onAdd: () => void }) {
+export function TripBar({ trips, active, onSelect, onAdd, onTermin }: { trips: Trip[]; active: string; onSelect: (id: string) => void; onAdd: () => void; onTermin: () => void }) {
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const b = bar.current, el = b?.querySelector<HTMLElement>("[aria-pressed=true]");
@@ -20,6 +20,7 @@ export function TripBar({ trips, active, onSelect, onAdd }: { trips: Trip[]; act
           <TripGlyph icon={t.icon} size={18} />{t.name}
         </button>
       ))}
+      <button type="button" className="trip add" aria-label="Termin aus dem Kalender übernehmen" onClick={onTermin}><Icon name="calendar" size={18} /></button>
       {trips.length < MAX_TRIPS && <button type="button" className="trip add" aria-label="Neue Strecke" onClick={onAdd}><Icon name="plus" size={18} />{trips.length === 1 ? "Strecke" : ""}</button>}
     </div>
   );
