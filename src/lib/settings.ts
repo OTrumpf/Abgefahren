@@ -1,4 +1,5 @@
 import type { ModeId, Settings, Stop } from "../types";
+import { STATES } from "./holidays";
 import { DEFAULT_PROVIDER_ID, getProvider } from "../providers";
 
 export const SETTINGS_KEY = "abgefahren-settings";
@@ -68,6 +69,7 @@ export function sanitize(o: any): Settings | null {
     startStops, endStops,
     startIdx: Math.min(clampInt(o.startIdx, 0, MAX_STOPS - 1, 0), startStops.length - 1),
     endIdx: Math.min(clampInt(o.endIdx, 0, MAX_STOPS - 1, 0), endStops.length - 1),
+    skipHolidays: !!o.skipHolidays, holidayState: STATES.some(x => x.code === o.holidayState) ? o.holidayState : "",
     dbOn: !!o.dbOn, dbProxy: String(o.dbProxy || ""), dbId: String(o.dbId || ""), dbKey: String(o.dbKey || "")
   };
 }
@@ -97,6 +99,7 @@ export function emptyDraft(providerId = DEFAULT_PROVIDER_ID): Omit<Settings, "st
     schoolStart: DEFAULTS.schoolStart, schoolEnd: DEFAULTS.schoolEnd,
     days: [...DEFAULTS.days], walkStart: 0, walkEnd: 0,
     startStops: [null], endStops: [null], startIdx: 0, endIdx: 0,
+    skipHolidays: false, holidayState: "",
     dbOn: false, dbProxy: "", dbId: "", dbKey: ""
   };
 }

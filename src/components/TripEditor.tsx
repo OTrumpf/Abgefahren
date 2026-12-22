@@ -5,6 +5,7 @@ import { cleanName, dbAccess, defaultIcon, defaultName, makeTrip, parseTripLink,
 import { Dialog } from "./Dialog";
 import { Draft, draftToSettings, ModeField, PRESETS, ProviderField, StopFields, TimeFields, validateDraft } from "./Fields";
 import { TripGlyph } from "./Icons";
+import { HolidayFields } from "./HolidayFields";
 
 /** Strecke anlegen (`trip` = null) oder bearbeiten */
 export function TripEditor({ trip, base, canDelete, onClose, onSave, onDelete }: {
@@ -35,6 +36,11 @@ export function TripEditor({ trip, base, canDelete, onClose, onSave, onDelete }:
     const bad = validateDraft(d, "route");
     if (bad) { setErr(bad.error); return; }
     const s = draftToSettings(d, trip?.settings.startStops[trip.settings.startIdx], trip?.settings.endStops[trip.settings.endIdx]);
+    // Der erste Start/das erste Ziel wird automatisch gewählt: Ändert sich die Reihenfolge an erster Stelle, gilt sie sofort
+    if (trip) {
+      if (trip.settings.startStops[0]?.id !== s.startStops[0]?.id) s.startIdx = 0;
+      if (trip.settings.endStops[0]?.id !== s.endStops[0]?.id) s.endIdx = 0;
+    }
     onSave(makeTrip(s, name, icon, trip?.id));
   };
 
@@ -53,6 +59,7 @@ export function TripEditor({ trip, base, canDelete, onClose, onSave, onDelete }:
           <ProviderField d={d} set={set} />
           <StopFields d={d} set={set} />
           <TimeFields d={d} set={set} />
+          {d.mode === "schule" && <HolidayFields d={d} set={set} />}
           {!trip && (
             <details className="more">
               <summary>Link einer geteilten Strecke einfügen</summary>
