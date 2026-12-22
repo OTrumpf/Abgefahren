@@ -185,7 +185,7 @@ function Actions({ c, ctx }: { c: Conn; ctx: Ctx }) {
 
 const Skeleton = () => <section className="hero" aria-busy="true" aria-label="Verbindungen werden geladen"><div className="panel skel"><i /><i /><i /></div><div className="skel body"><i /><i /><i /></div></section>;
 
-export function Hero({ v, ctx, nav, error }: { v: View | null; ctx: Ctx | null; nav: { prev: boolean; next: boolean }; error: unknown }) {
+export function Hero({ v, ctx, nav, error, unchecked = null }: { v: View | null; ctx: Ctx | null; nav: { prev: boolean; next: boolean }; error: unknown; unchecked?: "last" | "pattern" | null }) {
   const engine = useEngine();
   useTick();
   if (error && !v) {
@@ -225,7 +225,8 @@ export function Hero({ v, ctx, nav, error }: { v: View | null; ctx: Ctx | null; 
           <span className="mid">{diffMin(c.arrReal, c.depReal)} min, {changesText(c)}</span>
           <span><TimeView planned={c.arrPlan} real={c.arrReal} delay={null} rt={c.anyRt} /></span>
         </div>
-        {(st.txt || connDbDiffers(c)) && <div className="row2">
+        {(st.txt || connDbDiffers(c) || unchecked) && <div className="row2">
+          {unchecked && <span className="pill warn" title="Gemerkte Fahrt, die Auskunft hat sie noch nicht bestätigt">{unchecked === "pattern" ? "Gewohnte Fahrt, wird geprüft" : "Zwischenstand, wird geprüft"}</span>}
           {st.txt && <span className={`pill ${st.cls}`}>{st.txt}</span>}
           {connDbDiffers(c) && <span className="pill warn" title="Die DB meldet für die S-Bahn eine andere Zeit als der Verbund">DB weicht ab</span>}
         </div>}

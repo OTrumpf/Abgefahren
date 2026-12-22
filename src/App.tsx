@@ -93,7 +93,7 @@ function Main() {
   const src = engine.provider.attribution;
 
   return (
-    <div className={`wrap${s.switching ? " stale" : ""}`}>
+    <div className={`wrap${s.switching ? " stale" : s.fromCache ? " unchecked" : ""}`}>
       <header className="top">
         <img src={logo} alt="Abgefahren" width={36} height={36} />
         <TripBar trips={store.trips} active={store.active} onSelect={choose} onAdd={() => setEdit({ trip: null })} />
@@ -136,7 +136,7 @@ function Main() {
       </nav>
 
       <main className="tabpanel" role="tabpanel">
-        {tab === "best" && <Hero v={s.selView} ctx={ctx} nav={s.nav} error={s.error} />}
+        {tab === "best" && <Hero v={s.selView} ctx={ctx} nav={s.nav} error={s.error} unchecked={s.fromCache} />}
         {tab === "gantt" && (ctx ? <Gantt conns={s.shown} best={s.shownBest} ctx={ctx} mode={s.settings.mode} viewKey={s.viewKey} /> : <p className="empty">Verbindungen werden geladen …</p>)}
         {tab === "all" && <>
           {ctx ? <ConnList views={s.views} best={s.best} ctx={ctx} cancelled={s.cancelled} /> : <p className="empty">Verbindungen werden geladen …</p>}

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Trip } from "../types";
-import { MAX_TRIPS } from "../lib/trips";
+import { inHolidays, MAX_TRIPS } from "../lib/trips";
 import { Icon, TripGlyph } from "./Icons";
 
 /** Gespeicherte Strecken zum schnellen Wechseln */
@@ -10,9 +10,12 @@ export function TripBar({ trips, active, onSelect, onAdd }: { trips: Trip[]; act
     const b = bar.current, el = b?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (b && el) b.scrollLeft = el.offsetLeft - (b.clientWidth - el.offsetWidth) / 2;
   }, [active, trips.length]);
+  // Schulweg mit Haken „In Ferien nicht anzeigen“ ist in den Ferien ausgeblendet (die aktive Strecke bleibt sichtbar)
+  const now = new Date();
+  const shown = trips.filter(t => t.id === active || !(t.settings.skipHolidays && inHolidays(t.settings, now)));
   return (
     <div className="tripbar" ref={bar} role="group" aria-label="Meine Strecken">
-      {trips.map(t => (
+      {shown.map(t => (
         <button key={t.id} type="button" className="trip" aria-pressed={t.id === active} onClick={() => onSelect(t.id)}>
           <TripGlyph icon={t.icon} size={18} />{t.name}
         </button>

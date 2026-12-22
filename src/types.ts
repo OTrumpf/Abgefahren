@@ -62,6 +62,8 @@ export interface Conn {
   firstVehicle: Leg;
   custom?: boolean;
   extra?: boolean;
+  /** Zwischenstand aus dem Speicher, noch nicht von der Auskunft bestätigt */
+  cached?: "last" | "pattern";
 }
 
 /** Eintrag einer Abfahrtstafel. */
@@ -99,6 +101,10 @@ export interface Settings {
   walkEnd: number;
   startIdx: number;
   endIdx: number;
+  /** Schulweg in den Schulferien in der Streckenauswahl ausblenden */
+  skipHolidays: boolean;
+  /** Bundesland für die Ferien ("BY" …); leer = aus dem Verkehrsverbund ableiten */
+  holidayState: string;
   dbOn: boolean;
   dbProxy: string;
   dbId: string;

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Dir, ModeId, Prefs, Settings, Trip, TripIcon } from "../types";
 import { loadSettings, parseHM, sanitize, saveSettings } from "./settings";
 import { getProvider } from "../providers";
+import { defaultState, holidayData, holidayOn } from "./holidays";
 
 export const TRIPS_KEY = "abgefahren-trips";
 export const MAX_TRIPS = 8;
@@ -119,13 +120,19 @@ export function autoDir(s: Settings, now = new Date()): Dir {
   return m >= 240 && m < turn ? "hin" : "rueck";
 }
 
+/** Schulweg und geladene Ferien: Liegt der Tag in den Ferien? Ohne Daten gilt der Tag als Schultag. */
+export function inHolidays(s: Settings, day: Date): boolean {
+  if (s.mode !== "schule") return false;
+  return !!holidayOn(holidayData(s.holidayState || defaultState(s.providerId))?.items, day);
+}
+
 /** Strecke, deren Hin- oder Rückfahrt gerade ansteht; null, wenn keine passt */
 export function dueTrip(trips: Trip[], now = new Date()): Trip | null {
   const m = mins(now);
   let best: { t: Trip; d: number } | null = null;
   for (const t of trips) {
     const s = t.settings;
-    if (!s.days.includes(now.getDay())) continue;
+    if (!s.days.includes(now.getDay()) || inHolidays(s, now)) continue;
     const begin = toMin(s.schoolStart, 475), end = toMin(s.schoolEnd, 765);
     const out = begin - m, back = m - end;
     // Hinfahrt: ab 30 min vor der ersten angezeigten Verbindung. Rückfahrt: kurz vor Ende bis zwei Stunden danach. Dazwischen zählt der nähere Zeitpunkt.
