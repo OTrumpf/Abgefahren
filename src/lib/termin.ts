@@ -77,6 +77,8 @@ export function terminTrip(t: Termin, from: Trip, replace: boolean): Trip {
 export const roomFor = (trips: Trip[]) => trips.length < MAX_TRIPS;
 
 export const SHORTCUT_FILE = "Termin-an-Abgefahren.shortcut";
+/** Adresse der signierten Datei auf dieser Seite */
+export const shortcutFileUrl = () => `${location.origin}${import.meta.env.BASE_URL}${SHORTCUT_FILE}`;
 /** Öffnet die Kurzbefehle-App und lädt die signierte Datei von dieser Seite (der Nutzer bestätigt das Hinzufügen) */
 export const shortcutImportUrl = () =>
-  `shortcuts://import-shortcut?url=${encodeURIComponent(`${location.origin}${import.meta.env.BASE_URL}${SHORTCUT_FILE}`)}&name=${encodeURIComponent("Termin an Abgefahren")}`;
+  `shortcuts://import-shortcut?url=${encodeURIComponent(shortcutFileUrl())}&name=${encodeURIComponent("Termin an Abgefahren")}`;

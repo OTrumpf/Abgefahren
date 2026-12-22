@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Trip } from "../types";
 import { getStore, MAX_TRIPS, useStore } from "../lib/trips";
-import { farAway, matchTrip, parseTermin, shortcutImportUrl, terminTrip } from "../lib/termin";
+import { farAway, matchTrip, parseTermin, shortcutFileUrl, terminTrip } from "../lib/termin";
 import { fmt, fmtShortDay, stopTitle } from "../lib/format";
 import { NO_PM } from "../lib/nopm";
 import { TripGlyph } from "./Icons";
@@ -36,7 +36,7 @@ export function ImportTermin({ onAccept, onCancel }: { onAccept: (t: Trip) => vo
       <h1>Termin übernehmen</h1>
       <p>Führe zuerst den Kurzbefehl „Termin an Abgefahren“ aus. Er legt den gewählten Kalendertermin in die Zwischenablage. Dann tippst du hier auf „Einfügen“.</p>
       <div className="btnrow"><button type="button" className="btn" onClick={onCancel}>Zurück</button><button type="button" className="btn primary" onClick={paste}>Einfügen</button></div>
-      <p className="hint">Den Kurzbefehl gibt es noch nicht auf diesem Gerät? <a href={shortcutImportUrl()}>Kurzbefehl hinzufügen</a></p>
+      <p className="hint">Den Kurzbefehl gibt es noch nicht auf diesem Gerät? <a href={shortcutFileUrl()} target="_blank" rel="noopener">Kurzbefehl laden</a></p>
       <details className="more">
         <summary>Von Hand einfügen</summary>
         <textarea rows={3} aria-label="Text aus dem Kurzbefehl" {...NO_PM} value={typed} placeholder="abgefahren-termin:1:…" onChange={e => { setTyped(e.target.value); if (e.target.value.trim()) read(e.target.value); }} />
