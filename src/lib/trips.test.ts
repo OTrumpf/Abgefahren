@@ -103,3 +103,11 @@ describe("Strecken-Link", () => {
     for (const x of ["", "https://example.org/", "#/strecke/abc", "#/strecke/" + btoa("[1]"), "#/strecke/" + btoa('[1,"x","arzt","unbekannt"]')]) expect(parseTripLink(x)).toBeNull();
   });
 });
+
+describe("Vorgewählte Ansicht", () => {
+  it("zeigt morgens die Fahrt zu Beginn, danach die Fahrt zu Ende", async () => {
+    const { autoWhen } = await import("./trips");
+    expect(autoWhen(autoDir(mk(), at(14, 6)))).toBe("start");
+    expect(autoWhen(autoDir(mk(), at(14, 14)))).toBe("end");
+  });
+});

@@ -7,7 +7,7 @@ import { configureDb, dbBoard, sameTrainSlot, dbCancelled, dbCompare, dbConf, db
 import { dhidOf } from "../lib/dhid";
 import { pathMeters } from "../lib/geo";
 import { parseHM } from "../lib/settings";
-import { autoDir, saveActiveSettings } from "../lib/trips";
+import { autoDir, autoWhen, saveActiveSettings } from "../lib/trips";
 import { recallConns, rememberConns } from "../lib/lastconns";
 import { wxEnsure } from "../lib/weather";
 
@@ -103,7 +103,7 @@ export class Engine {
 
   constructor(settings: Settings) {
     this.settings = settings;
-    this.dir = autoDir(settings);
+    this.dir = autoDir(settings); this.when = autoWhen(this.dir);
     this.provider = getProvider(settings.providerId);
     configureDb(settings, true);
     this.recall();
@@ -138,7 +138,7 @@ export class Engine {
 
   /** Zu einer anderen gespeicherten Strecke wechseln: Ansicht und Richtung beginnen neu */
   switchTrip(v: Settings): void {
-    this.manualChoice = false; this.when = "now"; this.dir = autoDir(v);
+    this.manualChoice = false; this.dir = autoDir(v); this.when = autoWhen(this.dir);
     this.conns = []; this.ctx = null; this.renderedDir = null; this.board = []; this.error = null; this.lastOk = null; this.fromCache = null; this.shownKey = null;
     this.setStatus("load", "Lade Verbindungen …");
     this.applySettings(v, false);
@@ -229,10 +229,10 @@ export class Engine {
 
   // ---------- Steuerung ----------
   private applyAuto(): boolean {
-    if (this.manualChoice || this.when !== "now") return false;
-    const d = autoDir(this.settings);
-    if (d === this.dir) return false;
-    this.dir = d; this.switchView(); return true;
+    if (this.manualChoice) return false;
+    const d = autoDir(this.settings), w = autoWhen(d);
+    if (d === this.dir && w === this.when) return false;
+    this.dir = d; this.when = w; this.switchView(); return true;
   }
   private switchView(): void { this.pickSig = null; if (this.shownKey !== this.lastKey()) this.recall(); this.loading = true; this.switching = true; this.notify(); this.load(); }
   setDir(d: Dir): void {

@@ -1,7 +1,7 @@
 // Gespeicherte Strecken („Schule“, „Arbeit“, „Zahnarzt“) samt App-Einstellungen.
 // Die aktive Strecke wird zusätzlich unter dem bisherigen Schlüssel abgelegt, damit eine ältere App-Version weiterläuft.
 import { useSyncExternalStore } from "react";
-import type { Dir, ModeId, Prefs, Settings, Trip, TripIcon } from "../types";
+import type { Dir, ModeId, When, Prefs, Settings, Trip, TripIcon } from "../types";
 import { loadSettings, parseHM, sanitize, saveSettings } from "./settings";
 import { getProvider } from "../providers";
 import { defaultState, holidayData, holidayOn } from "./holidays";
@@ -119,6 +119,9 @@ export function autoDir(s: Settings, now = new Date()): Dir {
   if (s.mode === "termin") return "hin";
   return m >= 240 && m < turn ? "hin" : "rueck";
 }
+
+/** Vorgewählte Ansicht: Hinweg zeigt die Fahrt zu Beginn, Rückweg die Fahrt zu Ende („Jetzt“ bleibt von Hand wählbar) */
+export const autoWhen = (d: Dir): When => d === "hin" ? "start" : "end";
 
 /** Schulweg und geladene Ferien: Liegt der Tag in den Ferien? Ohne Daten gilt der Tag als Schultag. */
 export function inHolidays(s: Settings, day: Date): boolean {
