@@ -15,7 +15,7 @@ const openInfo = () => {
   fireEvent.click(screen.getByRole("tab", { name: "Info/App teilen" }));
   return container.ownerDocument.querySelector(".about")!;
 };
-const links = (el: Element) => [...el.querySelectorAll("a[target=_blank]")].map(a => a.textContent);
+const links = (el: Element) => [...el.querySelectorAll("a[target=_blank]:not(.btn)")].map(a => a.textContent);
 
 beforeEach(() => { localStorage.clear(); resetStore(); });
 afterEach(cleanup);

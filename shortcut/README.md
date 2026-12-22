@@ -9,4 +9,4 @@ shortcut/sign.sh public    # erzeugt public/Termin-an-Abgefahren.shortcut
 git add public/Termin-an-Abgefahren.shortcut && git commit
 ```
 
-Die Datei liegt danach unter `<App-Adresse>/Termin-an-Abgefahren.shortcut`. In der App (Einstellungen, Info) öffnet „Kurzbefehl hinzufügen“ die Kurzbefehle-App über `shortcuts://import-shortcut?url=…`, das Hinzufügen bestätigst du dort.
+Die Datei liegt danach unter `<App-Adresse>/Termin-an-Abgefahren.shortcut`. In der App (Einstellungen, Info) öffnet „Kurzbefehl laden“ die Kurzbefehle-App über `shortcuts://import-shortcut?url=…`, das Hinzufügen bestätigst du dort.
