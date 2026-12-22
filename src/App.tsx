@@ -3,7 +3,7 @@ import { Engine, type Snapshot } from "./engine/Engine";
 import { EngineContext, useEngine, useSnapshot } from "./engine/context";
 import { termsOf } from "./lib/settings";
 import { activeTrip, applyTheme, autoSelect, makeTrip, putTrip, removeTrip, selectTrip, useStore } from "./lib/trips";
-import { fmt, fmtDay, stopTitle } from "./lib/format";
+import { stopTitle } from "./lib/format";
 import { geoAllowedBefore, startGeo } from "./lib/geoloc";
 import { Onboarding } from "./components/Onboarding";
 import { Impressum } from "./components/Impressum";
@@ -86,9 +86,6 @@ function Main() {
     selectTrip(id); go(activeTrip()!);
   };
   const ctx = s.ctx;
-  let sub = "Nächste Abfahrten";
-  if (ctx?.mode === "start") sub = `${fmtDay(ctx.day!)}, Ankunft bis ${fmt(ctx.latest!)}`;
-  if (ctx?.mode === "end") sub = `${fmtDay(ctx.day!)}, Abfahrt ab ${fmt(ctx.regular!)}`;
   const hm = (t: string) => { const [h, m] = t.split(":"); return `${+h}:${m}`; };
   const boardStop = hin ? engine.curStart : engine.curEnd;
   const src = engine.provider.attribution;
@@ -122,7 +119,7 @@ function Main() {
         </div>
         <div className="status">
           <span className={`dot${s.status.kind === "load" ? " load" : s.status.kind === "err" ? " err" : ""}`} />
-          <span className="statustext">{sub} · {s.status.text}</span>
+          <span className="statustext">{s.status.text}</span>
           <button className={`iconbtn small${s.loading ? " spin" : ""}`} type="button" aria-label="Aktualisieren" onClick={() => engine.reload()}><Icon name="refresh" size={18} /></button>
         </div>
       </div>
