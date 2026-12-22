@@ -57,7 +57,7 @@ interface MvgRegion { id: string; name: string; longName: string; region: string
 export function mvgProvider(r: MvgRegion): TransitProvider {
   return {
   ...r,
-  sourceNote: `Fahrplanauskunft der MVG (www.mvg.de, inoffizielle Schnittstelle, nur für private Nutzung)${r.id === "mvv" ? "" : `. Sie liefert auch Fahrten im Gebiet ${r.region}`}`,
+  sourceNote: "Fahrplanauskunft der MVG (www.mvg.de, inoffizielle Schnittstelle, nur für private Nutzung)",
   officialLabel: new URL(r.officialUrl).hostname.replace(/^www\./, ""),
   stationKey: dhidOf,
   isValidStopId: isBavarian,

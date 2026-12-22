@@ -130,7 +130,7 @@ interface Region { id: string; name: string; longName: string; region: string; c
 export function transitousProvider(r: Region): TransitProvider {
   return {
     id: r.id, name: r.name, longName: r.longName, region: r.region,
-    sourceNote: `Transitous (transitous.org), freie Fahrplanauskunft aus den offenen Daten der Verkehrsunternehmen. Echtzeit gibt es, soweit sie für den ${r.name} veröffentlicht wird`,
+    sourceNote: "Transitous (transitous.org), freie Fahrplanauskunft aus den offenen Daten der Verkehrsunternehmen, mit Echtzeit, soweit sie veröffentlicht wird",
     officialUrl: r.url, officialLabel: new URL(r.url).hostname.replace(/^www\./, ""),
     attribution: { label: "Transitous", url: "https://transitous.org/sources/" },
     gentle: true,

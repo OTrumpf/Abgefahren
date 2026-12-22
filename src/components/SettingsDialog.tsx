@@ -4,7 +4,7 @@ import { dbErrText, dbState } from "../lib/db";
 import { dbAccess, saveDbAccess, savePrefs, tripLink, useStore } from "../lib/trips";
 import { shareText } from "../lib/share";
 import { daysText, stopTitle } from "../lib/format";
-import { getProvider } from "../providers";
+import { getProvider, type TransitProvider } from "../providers";
 import { Dialog } from "./Dialog";
 import { Icon, TripGlyph } from "./Icons";
 import { QrCode } from "./QrCode";
@@ -38,7 +38,10 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
   const patch = (p: Partial<typeof db>) => { setDb(x => ({ ...x, ...p })); setSaved(false); };
   const ready = db.dbProxy.trim() || (db.dbId.trim() && db.dbKey.trim());
   const dbText = !db.dbOn ? "Der Vergleich ist aus." : !ready ? "Es fehlen noch Client-ID und API-Key oder eine Proxy-Adresse." : dbState.status === "err" ? dbErrText(dbState.lastErr) : "Der Vergleich ist eingerichtet.";
-  const provider = getProvider(active.settings.providerId);
+  // Jeder Verbund und jede Datenquelle der gespeicherten Strecken genau einmal
+  const providers = [...new Set(store.trips.map(t => getProvider(t.settings.providerId)))];
+  const sources = [...new Set(providers.map(p => p.sourceNote))];
+  const official = (p: TransitProvider) => <><a href={p.officialUrl} target="_blank" rel="noopener">{p.officialLabel}</a> ({p.longName})</>;
 
   return (
     <Dialog title="Einstellungen" onClose={onClose}>
@@ -92,8 +95,13 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
             </form>
           )}
           {tab === "info" && <div className="about">
-            <p>Daten der aktuellen Strecke: {provider.sourceNote}.</p>
-            <p>Verspätungen sind Prognosen der Verkehrsunternehmen. Ohne Echtzeitmeldung steht „Fahrplan“ dabei. Alle Angaben ohne Gewähr, im Zweifel gilt <a href={provider.officialUrl} target="_blank" rel="noopener">{provider.officialLabel}</a>.</p>
+            {sources.length === 1 ? <p>Quelle der Fahrplandaten: {sources[0]}.</p>
+              : <><p>Quellen der Fahrplandaten:</p><ul>{sources.map(x => <li key={x}>{x}</li>)}</ul></>}
+            <p>Verspätungen sind Prognosen der Verkehrsunternehmen. Ohne Echtzeitmeldung steht „Fahrplan“ dabei.</p>
+            {providers.length === 1
+              ? <p>Alle Angaben sind ohne Gewähr. Im Zweifel gilt die offizielle Auskunft deines Verkehrsverbundes: {official(providers[0])}.</p>
+              : <><p>Alle Angaben sind ohne Gewähr. Im Zweifel gilt die offizielle Auskunft des Verkehrsverbundes, in dem du unterwegs bist:</p>
+                <ul>{providers.map(p => <li key={p.id}>{official(p)}</li>)}</ul></>}
             <p><a href="#/impressum" onClick={onClose}>Impressum und Datenschutz</a></p>
             <p>Version {__APP_VERSION__}</p>
           </div>}
