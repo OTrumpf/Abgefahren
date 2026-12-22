@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "reac
 import { Engine, type Snapshot } from "./engine/Engine";
 import { EngineContext, useEngine, useSnapshot } from "./engine/context";
 import { termsOf } from "./lib/settings";
-import { activeTrip, applyTheme, autoSelect, makeTrip, putTrip, removeTrip, selectTrip, useStore } from "./lib/trips";
+import { activeTrip, applyTheme, autoSelect, dbAccess, getStore, MAX_TRIPS, makeTrip, putTrip, removeTrip, selectTrip, useStore } from "./lib/trips";
 import { stopTitle } from "./lib/format";
 import { geoAllowedBefore, startGeo } from "./lib/geoloc";
 import { Onboarding } from "./components/Onboarding";
@@ -46,6 +46,8 @@ export default function App() {
   let page;
   if (route === "impressum") page = <Impressum onBack={goHome} />;
   else if (route.startsWith("strecke/")) page = <ImportTrip key={route} onAccept={accept} onCancel={goHome} />;
+  else if (route === "einfuehrung" && engine && getStore().trips.length < MAX_TRIPS)
+    page = <Onboarding key="again" onCancel={goHome} onDone={s => accept(makeTrip({ ...s, ...dbAccess(activeTrip()!.settings) }))} />;
   else if (!engine) page = <Onboarding onDone={s => accept(makeTrip(s))} />;
   else page = <EngineContext.Provider value={engine}><Main /></EngineContext.Provider>;
   return <><UpdateBanner />{page}</>;

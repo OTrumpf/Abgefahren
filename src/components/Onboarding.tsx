@@ -20,7 +20,7 @@ const ROLES: { mode: ModeId; title: string; text: string }[] = [
 ];
 
 /** Einführung beim ersten Aufruf: Zweck der App, dann Schritt für Schritt durch die Einstellungen (ohne DB-Schlüssel) */
-export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void; initial?: Settings }) {
+export function Onboarding({ onDone, onCancel, initial }: { onDone: (s: Settings) => void; onCancel?: () => void; initial?: Settings }) {
   const [step, setStep] = useState(0);
   const [d, setD] = useState<Draft>(() => initial ? { ...initial, startStops: [...initial.startStops], endStops: [...initial.endStops] } : { ...emptyDraft(), ...PRESETS.schule });
   const [err, setErr] = useState("");
@@ -101,7 +101,8 @@ export function Onboarding({ onDone, initial }: { onDone: (s: Settings) => void;
       </div>
 
       <div className="onb-nav">
-        {step > 0 ? <button type="button" className="btn" onClick={() => { setErr(""); setStep(s => s - 1); }}>Zurück</button> : <span />}
+        {step > 0 ? <button type="button" className="btn" onClick={() => { setErr(""); setStep(s => s - 1); }}>Zurück</button>
+          : onCancel ? <button type="button" className="btn" onClick={onCancel}>Abbrechen</button> : <span />}
         {step < STEPS - 1
           ? <button type="button" className="btn primary" onClick={next}>{step === 0 ? "Los geht’s" : "Weiter"}</button>
           : <button type="button" className="btn primary" onClick={finish}>Fertig, Verbindungen anzeigen</button>}

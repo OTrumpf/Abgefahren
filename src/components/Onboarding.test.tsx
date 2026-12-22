@@ -62,3 +62,12 @@ describe("Onboarding: Ablauf", () => {
     expect(screen.getByText("Realschule Weichs")).toBeInTheDocument();
   });
 });
+
+describe("Onboarding: erneuter Start", () => {
+  it("bietet Abbrechen auf der ersten Seite, wenn onCancel gesetzt ist", async () => {
+    const cancel = vi.fn();
+    render(<Onboarding onDone={() => {}} onCancel={cancel} />);
+    await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    expect(cancel).toHaveBeenCalled();
+  });
+});
