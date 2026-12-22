@@ -55,8 +55,8 @@ function AltSelect({ v, ti, hero }: { v: View; ti: number; hero: boolean }) {
   if (!m || (!m.opts.length && !m.lost)) return null;
   const label = (a: Conn) => {
     const f = a.firstVehicle, more = a.vehicles.length - 1;
-    // Erst Ankunft der ersten Fahrt am eigenen Halt (wie im Abschnitt darüber), dann die Ankunft am Ziel: sonst wirkt „an 09:03“ wie ein Widerspruch zu „an Karlsplatz 08:51“
-    return `${f.line} ab ${fmt(f.depReal)}, an ${shortName(f.to)} ${fmt(f.arrReal)}${more ? ` · ${changesText(a)}` : ""} · Ziel ${fmt(a.arrReal)}`;
+    // Abfahrt → Ankunft der ersten Fahrt am Umstiegshalt (wie im Abschnitt darüber), dann die Ankunft am Ziel, die Umstiege zuletzt; kurz genug, damit auf dem iPhone nichts abgeschnitten wird
+    return `${f.line} ${fmt(f.depReal)}→${fmt(f.arrReal)} · Ziel ${fmt(a.arrReal)}${more ? ` · ${more} Umst.` : ""}`;
   };
   return (
     <label className={`alt${m.sel ? " picked" : ""}`}>
