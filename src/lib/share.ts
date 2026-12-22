@@ -46,6 +46,19 @@ export async function shareText(text: string, url?: string): Promise<"shared" | 
   try { await navigator.clipboard.writeText(url ? `${text}\n${url}` : text); return "copied"; } catch { return "failed"; }
 }
 
+/** Text in die Zwischenablage legen; true, wenn es geklappt hat */
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* Zwischenablage gesperrt: Ersatzweg unten */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;opacity:0";
+    document.body.append(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+
 export async function saveIcs(c: Conn, ctx: Ctx): Promise<void> {
   const name = `abfahrt-${p2(c.depReal.getHours())}${p2(c.depReal.getMinutes())}.ics`;
   const file = new File([connIcs(c, ctx)], name, { type: "text/calendar" });

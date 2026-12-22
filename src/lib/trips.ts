@@ -76,6 +76,20 @@ export function removeTrip(id: string): void {
   if (!trips.length) return;
   write({ ...s, trips, active: s.active === id ? trips[0].id : s.active });
 }
+/** Strecke an eine andere Stelle der Liste setzen; die aktive Strecke bleibt aktiv */
+export function moveTrip(from: number, to: number): void {
+  const s = getStore();
+  if (from === to || from < 0 || to < 0 || from >= s.trips.length || to >= s.trips.length) return;
+  const trips = [...s.trips];
+  trips.splice(to, 0, trips.splice(from, 1)[0]);
+  write({ ...s, trips });
+}
+/** Mehrere Strecken löschen; mindestens eine bleibt immer übrig (sonst passiert nichts) */
+export function removeTrips(ids: string[]): void {
+  const s = getStore(), trips = s.trips.filter(t => !ids.includes(t.id));
+  if (!trips.length || trips.length === s.trips.length) return;
+  write({ ...s, trips, active: trips.some(t => t.id === s.active) ? s.active : trips[0].id });
+}
 export function saveActiveSettings(v: Settings): void {
   const s = getStore();
   write({ ...s, trips: s.trips.map(t => t.id === s.active ? { ...t, settings: v } : t) });
