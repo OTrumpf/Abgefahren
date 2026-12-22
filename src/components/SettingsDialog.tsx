@@ -3,6 +3,7 @@ import type { Stop, Theme, Trip } from "../types";
 import { dbErrText, dbState } from "../lib/db";
 import { dbAccess, moveTrip, removeTrips, saveDbAccess, savePrefs, tripLink, useStore } from "../lib/trips";
 import { copyText, shareText } from "../lib/share";
+import { shortcutImportUrl } from "../lib/termin";
 import { daysText, stopTitle } from "../lib/format";
 import { getProvider, type TransitProvider } from "../providers";
 import { Dialog } from "./Dialog";
@@ -163,6 +164,9 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
               ? <p>Alle Angaben sind ohne Gewähr. Im Zweifel gilt die offizielle Auskunft deines Verkehrsverbundes: {official(providers[0])}.</p>
               : <><p>Alle Angaben sind ohne Gewähr. Im Zweifel gilt die offizielle Auskunft des Verkehrsverbundes, in dem du unterwegs bist:</p>
                 <ul>{providers.map(p => <li key={p.id}>{official(p)}</li>)}</ul></>}
+            <h3>Termine aus dem Kalender</h3>
+            <p>Ein Kurzbefehl auf dem iPhone liest einen Kalendertermin und legt ihn in die Zwischenablage. In Abgefahren übernimmst du ihn mit dem Kalender-Symbol oben. Es gehen nur Titel, Ort und Zeit durch die Zwischenablage, nichts wird versendet.</p>
+            <p><a className="btn" href={shortcutImportUrl()}>Kurzbefehl hinzufügen</a> <a className="btn" href="#/termin" onClick={onClose}>Termin einfügen</a></p>
             <h3>Mehr</h3>
             <p><a href="#/impressum" onClick={onClose}>Impressum und Datenschutz</a></p>
             <p><a className="btn" href="#/einfuehrung" onClick={onClose}>Einführung erneut starten</a></p>

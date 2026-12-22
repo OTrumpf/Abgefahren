@@ -14,6 +14,7 @@ import { Gantt } from "./components/Gantt";
 import { TripBar } from "./components/TripBar";
 import { TripEditor } from "./components/TripEditor";
 import { ImportTrip } from "./components/ImportTrip";
+import { ImportTermin } from "./components/ImportTermin";
 import { Icon } from "./components/Icons";
 import type { Trip } from "./types";
 
@@ -46,6 +47,7 @@ export default function App() {
   let page;
   if (route === "impressum") page = <Impressum onBack={goHome} />;
   else if (route.startsWith("strecke/")) page = <ImportTrip key={route} onAccept={accept} onCancel={goHome} />;
+  else if (route === "termin" || route.startsWith("termin/")) page = <ImportTermin key={route} onAccept={accept} onCancel={goHome} />;
   else if (route === "einfuehrung" && engine) {
     // Einführung mit den gespeicherten Angaben der aktiven Strecke; am Ende wird genau diese Strecke aktualisiert
     const cur = activeTrip()!;
@@ -99,7 +101,7 @@ function Main() {
     <div className={`wrap${s.switching ? " stale" : s.fromCache ? " unchecked" : ""}`}>
       <header className="top">
         <img src={logo} alt="Abgefahren" width={36} height={36} />
-        <TripBar trips={store.trips} active={store.active} onSelect={choose} onAdd={() => setEdit({ trip: null })} />
+        <TripBar trips={store.trips} active={store.active} onSelect={choose} onAdd={() => setEdit({ trip: null })} onTermin={() => { location.hash = "/termin"; }} />
         <button className="iconbtn" type="button" aria-label="Einstellungen" onClick={() => setSettingsOpen(true)}><Icon name="gear" size={22} /></button>
       </header>
 
