@@ -1,6 +1,6 @@
 {
   "name": "abgefahren",
-  "version": "1.5.12",
+  "version": "1.5.13",
   "private": true,
   "type": "module",
   "description": "Live-Verbindungen, Umstiege und Verspätungen für den täglichen Weg im Nahverkehr",

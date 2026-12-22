@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { boardIndex, configureDb, connDbDiffers, dbBoard, dbCancelled, dbCompare, dbConf, dbDiffText, dbDone, dbErrText, dbFor, dbMatch, dbState, legCancelled, legDone, lineKey, nameMatch, normName, resetDb } from "./db";
+import { boardIndex, configureDb, connDbDiffers, dbBoard, dbCancelled, dbCompare, dbConf, dbDiffText, dbDone, dbErrText, dbFor, dbMatch, dbState, legCancelled, legDone, lineKey, nameMatch, normName, resetDb, sameTrainSlot } from "./db";
 import { buildConn } from "./conn";
 import { leg, min } from "../test/leg";
 
@@ -179,5 +179,17 @@ describe("Auswertung der DB-Daten", () => {
     expect(dbErrText(Object.assign(new Error(), { status: 500, detail: "kaputt" }))).toContain("HTTP 500 (kaputt)");
     expect(dbErrText(Object.assign(new Error(), { name: "AbortError" }))).toContain("nicht rechtzeitig");
     expect(dbErrText(null)).toContain("Proxy");
+  });
+});
+
+describe("sameTrainSlot", () => {
+  const t = (h: number, m: number) => new Date(2026, 11, 22, h, m);
+  const base = { stop: "de:09174:6800", line: "S2", dest: "Altomünster" };
+  it("erkennt denselben Zug bei 3 min Zeitunterschied", () => {
+    expect(sameTrainSlot({ ...base, depPlan: t(7, 4) }, { ...base, depPlan: t(7, 7) })).toBe(true);
+  });
+  it("trennt andere Richtung und Takt", () => {
+    expect(sameTrainSlot({ ...base, depPlan: t(7, 4) }, { ...base, dest: "Petershausen", depPlan: t(7, 12) })).toBe(false);
+    expect(sameTrainSlot({ ...base, depPlan: t(7, 4) }, { ...base, depPlan: t(7, 34) })).toBe(false);
   });
 });

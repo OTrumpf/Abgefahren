@@ -3,7 +3,7 @@ import type { RouteQuery, TransitProvider } from "../providers/types";
 import { getProvider } from "../providers";
 import { addMin, atTime, diffMin, fmt, nextSchoolDay } from "../lib/format";
 import { buildConn, dropDetours, pickBest, RtMemory } from "../lib/conn";
-import { configureDb, dbBoard, dbCancelled, dbCompare, dbConf, dbState, boardIndex, lineKey, nameMatch, resetDb } from "../lib/db";
+import { configureDb, dbBoard, sameTrainSlot, dbCancelled, dbCompare, dbConf, dbState, boardIndex, lineKey, nameMatch, resetDb } from "../lib/db";
 import { dhidOf } from "../lib/dhid";
 import { pathMeters } from "../lib/geo";
 import { parseHM } from "../lib/settings";
@@ -701,6 +701,8 @@ export class Engine {
           const w = watch.find(x => x.stop === stop && x.type === "SBAHN" && lineKey(x.line) === ln && nameMatch(dest, x.dest));
           if (!w) return;
           const key = goneKey(stop, w.line, +dep);
+          // Derselbe Zug, den der Verbund mit leicht abweichender Zeit meldet: nicht doppelt aufführen
+          if ([...out.values()].some(g => sameTrainSlot(g, { stop, line: w.line, dest: w.dest, depPlan: dep }))) return;
           if (!out.has(key)) out.set(key, { stop, line: w.line, dest: w.dest, type: "SBAHN", depPlan: dep, from: names.get(stop) || "", msgs: [], db: true });
         });
       });
