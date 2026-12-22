@@ -35,7 +35,7 @@ export function Onboarding({ onDone, onCancel, initial }: { onDone: (s: Settings
     }
     setErr(""); setStep(s => s + 1);
   };
-  const finish = () => onDone(draftToSettings(d));
+  const finish = () => onDone(draftToSettings(d, initial?.startStops[initial.startIdx], initial?.endStops[initial.endIdx]));
   const summary = () => {
     const s = draftToSettings(d);
     return [

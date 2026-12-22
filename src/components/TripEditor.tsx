@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Settings, Trip, TripIcon } from "../types";
 import { emptyDraft } from "../lib/settings";
 import { cleanName, dbAccess, defaultIcon, defaultName, makeTrip, parseTripLink, TRIP_ICONS } from "../lib/trips";
+import { NO_PM } from "../lib/nopm";
 import { Dialog } from "./Dialog";
 import { Draft, draftToSettings, ModeField, PRESETS, ProviderField, StopFields, TimeFields, validateDraft } from "./Fields";
 import { TripGlyph } from "./Icons";
@@ -46,12 +47,12 @@ export function TripEditor({ trip, base, canDelete, onClose, onSave, onDelete }:
 
   return (
     <Dialog title={trip ? "Strecke bearbeiten" : "Neue Strecke"} onClose={onClose}>
-      <form className="form sheet-form" onSubmit={submit}>
+      <form className="form sheet-form" autoComplete="off" data-1p-ignore onSubmit={submit}>
         <div className="sheet-body">
           <ModeField d={d} set={set} />
           <fieldset>
             <legend>Name und Symbol</legend>
-            <label>Name<input type="text" value={name} maxLength={24} placeholder={defaultName(d.mode)} onChange={e => setName(e.target.value)} /></label>
+            <label>Name<input type="text" id="trip-label" name="trip-label" {...NO_PM} autoCapitalize="words" value={name} maxLength={24} placeholder={defaultName(d.mode)} onChange={e => setName(e.target.value)} /></label>
             <div className="iconpick" role="group" aria-label="Symbol">
               {TRIP_ICONS.map(i => <button key={i.id} type="button" aria-label={i.label} title={i.label} aria-pressed={icon === i.id} onClick={() => { setIcon(i.id); setTouched(true); }}><TripGlyph icon={i.id} size={22} /></button>)}
             </div>
@@ -63,7 +64,7 @@ export function TripEditor({ trip, base, canDelete, onClose, onSave, onDelete }:
           {!trip && (
             <details className="more">
               <summary>Link einer geteilten Strecke einfügen</summary>
-              <div className="inrow"><input type="url" aria-label="Strecken-Link" value={link} placeholder="https://…#/strecke/…" onChange={e => setLink(e.target.value)} /><button type="button" className="btn" disabled={!link.trim()} onClick={paste}>Übernehmen</button></div>
+              <div className="inrow"><input type="url" aria-label="Strecken-Link" {...NO_PM} value={link} placeholder="https://…#/strecke/…" onChange={e => setLink(e.target.value)} /><button type="button" className="btn" disabled={!link.trim()} onClick={paste}>Übernehmen</button></div>
             </details>
           )}
           {trip && canDelete && (sure

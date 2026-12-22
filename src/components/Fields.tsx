@@ -1,4 +1,5 @@
 import type { ModeId, Settings, Stop } from "../types";
+import { NO_PM } from "../lib/nopm";
 import { PROVIDERS, getProvider } from "../providers";
 import { MODES, MODE_IDS, parseHM, termsOf } from "../lib/settings";
 import { daysText, minusTime } from "../lib/format";
@@ -76,7 +77,7 @@ function Stepper({ label, hint, value, min, max, step, onChange }: { label: stri
       <span className="steplabel">{label}{hint && <small>{hint}</small>}</span>
       <span className="stepper">
         <button type="button" aria-label={`${label}: weniger`} disabled={cur <= min} onClick={() => go(cur - step)}>−</button>
-        <input type="number" aria-label={`${label} (Minuten)`} min={min} max={max} step={step} inputMode="numeric" required value={Number.isFinite(value) ? value : ""} onChange={e => onChange(e.target.value === "" ? NaN : Number(e.target.value))} />
+        <input type="number" {...NO_PM} aria-label={`${label} (Minuten)`} min={min} max={max} step={step} inputMode="numeric" required value={Number.isFinite(value) ? value : ""} onChange={e => onChange(e.target.value === "" ? NaN : Number(e.target.value))} />
         <span className="unit" aria-hidden="true">min</span>
         <button type="button" aria-label={`${label}: mehr`} disabled={cur >= max} onClick={() => go(cur + step)}>+</button>
       </span>
@@ -101,8 +102,8 @@ export function TimeFields({ d, set }: { d: Draft; set: Patch }) {
     <fieldset className="card">
       <legend>{t.period}</legend>
       <div className="pair">
-        <label>{t.begin}<input type="time" value={d.schoolStart} required onChange={e => set({ schoolStart: e.target.value })} /></label>
-        <label>{t.end}<input type="time" value={d.schoolEnd} required onChange={e => set({ schoolEnd: e.target.value })} /></label>
+        <label>{t.begin}<input type="time" {...NO_PM} value={d.schoolStart} required onChange={e => set({ schoolStart: e.target.value })} /></label>
+        <label>{t.end}<input type="time" {...NO_PM} value={d.schoolEnd} required onChange={e => set({ schoolEnd: e.target.value })} /></label>
       </div>
     </fieldset>
     <fieldset className="card">
