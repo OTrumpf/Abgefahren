@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Stop, StopHit } from "../types";
 import type { TransitProvider } from "../providers/types";
 import { MAX_STOPS } from "../lib/settings";
+import { GripButton, moveItem, SortableList } from "./SortableList";
 
 interface FieldProps { provider: TransitProvider; label: string; value: Stop | null; onChange: (s: Stop) => void; onRemove?: () => void; autoFocus?: boolean }
 
@@ -83,16 +84,28 @@ export function StopField({ provider, label, value, onChange, onRemove, autoFocu
 export function StopList({ provider, kind, list, onChange }: { provider: TransitProvider; kind: "start" | "end"; list: (Stop | null)[]; onChange: (l: (Stop | null)[]) => void }) {
   const label = kind === "start" ? "Start" : "Ziel";
   const [focusLast, setFocusLast] = useState(false);
+  // Feste Schlüssel je Eintrag, damit beim Verschieben der Suchtext mit dem Eintrag wandert
+  const keys = useRef<string[]>([]);
+  const counter = useRef(0);
+  while (keys.current.length < list.length) keys.current.push(`k${counter.current++}`);
+  keys.current.length = list.length;
+  const multi = list.length > 1;
   return (
     <>
-      <div className="stoplist">
-        {list.map((s, i) => (
-          <StopField key={i} provider={provider} label={`${label}${list.length > 1 ? " " + (i + 1) : ""}`} value={s}
-            autoFocus={focusLast && i === list.length - 1}
-            onChange={n => onChange(list.map((x, k) => k === i ? n : x))}
-            onRemove={list.length > 1 ? () => onChange(list.filter((_, k) => k !== i)) : undefined} />
-        ))}
-      </div>
+      <SortableList as="div" className="stoplist" label={`${label}-Haltestellen`} items={list.map((s, i) => ({ s, key: keys.current[i] }))} getKey={x => x.key}
+        onMove={(from, to) => { keys.current = moveItem(keys.current, from, to); onChange(moveItem(list, from, to)); }}
+        renderItem={({ s }, i, handle) => (
+          <div className="stoprowwrap">
+            {multi && <GripButton handle={handle} label={s?.name || `${label} ${i + 1}`} />}
+            <div className="stopmain">
+              <StopField provider={provider} label={`${label}${multi ? " " + (i + 1) : ""}`} value={s}
+                autoFocus={focusLast && i === list.length - 1}
+                onChange={n => onChange(list.map((x, k) => k === i ? n : x))}
+                onRemove={multi ? () => { keys.current.splice(i, 1); onChange(list.filter((_, k) => k !== i)); } : undefined} />
+              {multi && i === 0 && <div className="autopick">wird automatisch ausgewählt</div>}
+            </div>
+          </div>
+        )} />
       {list.length < MAX_STOPS && (
         <button type="button" className="addstop" onClick={() => { setFocusLast(true); onChange([...list, null]); }}>+ {kind === "start" ? "Start hinzufügen" : "Ziel hinzufügen"}</button>
       )}
