@@ -9,7 +9,7 @@
 :root{
   --bg:#eef0f6; --surface:#ffffff; --surface-2:#e3e6f0; --fg:#14172b; --muted:#565c76; --line:#d3d7e4;
   --s2:#43800f; --bus:#17677f; --bahn:#4c5170; --ship:#0a7c8c; --ubahn:#0065ae; --tram:#cf1228; --walk:#858ba3;
-  --ok:#23742b; --warn:#985800; --bad:#c22026; --accent:#2f37d1; --on-accent:#ffffff; --ink:#15183d; --me:#1a73e8; --tile-filter:none;
+  --ok:#23742b; --warn:#985800; --bad:#c22026; --accent:#2f37d1; --on-accent:#ffffff; --ink:#dde1fb; --ink-fg:#14172b; --ink-muted:#484e74; --ink-ok:#1a6123; --ink-warn:#7a4500; --ink-bad:#a01319; --ink-accent:#2f37d1; --ink-soft:rgba(47,55,209,.12); --ink-line:rgba(47,55,209,.38); --me:#1a73e8; --tile-filter:none;
   --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
   --f-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
@@ -17,11 +17,11 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0c0e1a; --surface:#161929; --surface-2:#242840; --fg:#e8eaf6; --muted:#9ca2bf; --line:#2d3250;
   --s2:#5c9f24; --bus:#2a88a3; --bahn:#7278a0; --ship:#1b97a8; --ubahn:#3a87cf; --tram:#e8475a; --walk:#7a80a0;
-  --ok:#74c97a; --warn:#f0a646; --bad:#ff7a7a; --accent:#a0a8ff; --on-accent:#11132c; --ink:#1d2150; --me:#4c9bff; --tile-filter:brightness(.72) contrast(1.15) saturate(.8); color-scheme:dark}}
+  --ok:#74c97a; --warn:#f0a646; --bad:#ff7a7a; --accent:#a0a8ff; --on-accent:#11132c; --ink:#1d2150; --ink-fg:#fff; --ink-muted:#b4b9e2; --ink-ok:#86e09a; --ink-warn:#ffc56b; --ink-bad:#ff9a94; --ink-accent:#a0a8ff; --ink-soft:rgba(255,255,255,.12); --ink-line:rgba(255,255,255,.28); --me:#4c9bff; --tile-filter:brightness(.72) contrast(1.15) saturate(.8); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0c0e1a; --surface:#161929; --surface-2:#242840; --fg:#e8eaf6; --muted:#9ca2bf; --line:#2d3250;
   --s2:#5c9f24; --bus:#2a88a3; --bahn:#7278a0; --ship:#1b97a8; --ubahn:#3a87cf; --tram:#e8475a; --walk:#7a80a0;
-  --ok:#74c97a; --warn:#f0a646; --bad:#ff7a7a; --accent:#a0a8ff; --on-accent:#11132c; --ink:#1d2150; --me:#4c9bff; --tile-filter:brightness(.72) contrast(1.15) saturate(.8); color-scheme:dark}
+  --ok:#74c97a; --warn:#f0a646; --bad:#ff7a7a; --accent:#a0a8ff; --on-accent:#11132c; --ink:#1d2150; --ink-fg:#fff; --ink-muted:#b4b9e2; --ink-ok:#86e09a; --ink-warn:#ffc56b; --ink-bad:#ff9a94; --ink-accent:#a0a8ff; --ink-soft:rgba(255,255,255,.12); --ink-line:rgba(255,255,255,.28); --me:#4c9bff; --tile-filter:brightness(.72) contrast(1.15) saturate(.8); color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--f-body);font-feature-settings:"calt" 0;font-variant-numeric:tabular-nums;padding-top:env(safe-area-inset-top,0px)}
@@ -82,21 +82,21 @@ select.tsel{-webkit-appearance:none;appearance:none;cursor:pointer;width:auto;ma
 
 /* Empfohlene Verbindung: Anzeigetafel oben, Fahrtverlauf darunter */
 .hero{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-.panel{--fg:#fff;--muted:#b4b9e2;--ok:#86e09a;--warn:#ffc56b;--bad:#ff9a94;--surface:var(--ink);--surface-2:rgba(255,255,255,.14);--accent:#a0a8ff;background:var(--ink);color:#fff;padding:14px 16px 16px}
+.panel{--fg:var(--ink-fg);--muted:var(--ink-muted);--ok:var(--ink-ok);--warn:var(--ink-warn);--bad:var(--ink-bad);--accent:var(--ink-accent);--surface:var(--ink);--surface-2:var(--ink-soft);background:var(--ink);color:var(--fg);padding:14px 16px 16px}
 .tagrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tag{display:flex;flex-wrap:wrap;gap:0 10px;font-weight:600;font-size:.88rem;color:var(--muted)}
-.tag .ddate{color:#fff}
+.tag .ddate{color:var(--fg)}
 .nav{display:flex;gap:6px;margin-right:-6px}
-.nav button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;padding:0}
+.nav button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:var(--ink-soft);color:var(--fg);padding:0}
 .count{display:flex;flex-direction:column;margin-top:6px}
 .count span{font-size:.95rem;font-weight:500}
 .count b{font:700 3.5rem/1 var(--f-display);letter-spacing:-.01em}
 .countsub{margin-top:6px;font-size:.95rem;font-weight:500}
 .ribbon{display:flex;align-items:center;gap:3px;height:28px;margin:16px 0 6px}
-.ribbon span{flex:1 1 0;min-width:34px;height:28px;display:grid;place-items:center;border-radius:6px;background:var(--c);font:700 .95rem var(--f-display);overflow:hidden;white-space:nowrap;padding:0 4px}
-.ribbon span.walk{min-width:14px;height:4px;padding:0;border-radius:0;background:repeating-linear-gradient(90deg,#b4b9e2 0 4px,transparent 4px 8px)}
+.ribbon span{flex:1 1 0;min-width:34px;height:28px;display:grid;place-items:center;border-radius:6px;background:var(--c);color:#fff;font:700 .95rem var(--f-display);overflow:hidden;white-space:nowrap;padding:0 4px}
+.ribbon span.walk{min-width:14px;height:4px;padding:0;border-radius:0;background:repeating-linear-gradient(90deg,var(--muted) 0 4px,transparent 4px 8px)}
 .ribbon span.gone{opacity:.45;text-decoration:line-through}
-.ribbon .gap{flex:1 1 0;min-width:10px;height:3px;border-radius:2px;background:rgba(255,255,255,.28)}
+.ribbon .gap{flex:1 1 0;min-width:10px;height:3px;border-radius:2px;background:var(--ink-line)}
 .ribbon .gap.warn{background:var(--warn)} .ribbon .gap.bad{background:var(--bad)}
 .ends{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:700 1.35rem var(--f-display)}
 .ends .mid{font:500 .85rem var(--f-body);color:var(--muted);text-align:center}
