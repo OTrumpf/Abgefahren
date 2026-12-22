@@ -361,3 +361,10 @@ dialog.sheet::backdrop{background:rgba(8,10,28,.55)}
 .grip{flex:none;width:36px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);border-radius:10px;padding:0;cursor:grab;touch-action:none;-webkit-touch-callout:none}
 .grip:active{cursor:grabbing} .grip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Start/Ziel: verschiebbare Einträge */
+.stoprowwrap{display:flex;align-items:flex-start;gap:2px;background:var(--surface)}
+.stoprowwrap .grip{margin-top:26px}
+.stopmain{flex:1;min-width:0}
+.autopick{font-size:.8rem;font-weight:600;color:var(--accent);margin-top:2px}
+.holnote{font-size:.85rem;color:var(--muted)}
