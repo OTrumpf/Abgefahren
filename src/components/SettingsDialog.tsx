@@ -93,7 +93,8 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
           )}
           {tab === "info" && <div className="about">
             <p>Daten der aktuellen Strecke: {provider.sourceNote}.</p>
-            <p>Verspätungen sind Prognosen der Verkehrsunternehmen. Ohne Echtzeitmeldung steht „Fahrplan“ dabei. Alle Angaben ohne Gewähr, im Zweifel gilt <a href={provider.officialUrl} target="_blank" rel="noopener">{provider.officialLabel}</a>.</p>
+            <p>Verspätungen sind Prognosen der Verkehrsunternehmen. Ohne Echtzeitmeldung steht „Fahrplan“ dabei.</p>
+            <p>Alle Angaben sind ohne Gewähr. Im Zweifel gilt die offizielle Auskunft des Verkehrsverbundes, den du für deine Strecke gewählt hast. Für „{active.name}“ findest du sie unter <a href={provider.officialUrl} target="_blank" rel="noopener">{provider.officialLabel}</a> ({provider.longName}).</p>
             <p><a href="#/impressum" onClick={onClose}>Impressum und Datenschutz</a></p>
             <p>Version {__APP_VERSION__}</p>
           </div>}
