@@ -62,6 +62,8 @@ export interface Conn {
   firstVehicle: Leg;
   custom?: boolean;
   extra?: boolean;
+  /** Zwischenstand aus dem Speicher, noch nicht von der Auskunft bestätigt */
+  cached?: "last" | "pattern";
 }
 
 /** Eintrag einer Abfahrtstafel. */
