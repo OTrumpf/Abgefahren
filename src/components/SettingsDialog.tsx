@@ -4,6 +4,7 @@ import { dbErrText, dbState } from "../lib/db";
 import { dbAccess, moveTrip, removeTrips, saveDbAccess, savePrefs, tripLink, useStore } from "../lib/trips";
 import { copyText, shareText } from "../lib/share";
 import { shortcutImportUrl } from "../lib/termin";
+import { VIEW360 } from "../lib/view360";
 import { daysText, stopTitle } from "../lib/format";
 import { getProvider, type TransitProvider } from "../providers";
 import { Dialog } from "./Dialog";
@@ -136,6 +137,13 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
               <div className="seg" role="group" aria-label="Darstellung">
                 {THEMES.map(([k, n]) => <button key={k} type="button" aria-pressed={store.prefs.theme === k} onClick={() => savePrefs({ theme: k })}>{n}</button>)}
               </div>
+            </fieldset>
+            <fieldset>
+              <legend>360°-Ansicht</legend>
+              <div className="seg" role="group" aria-label="360°-Ansicht">
+                {VIEW360.map(([k, n]) => <button key={k} type="button" aria-pressed={store.prefs.view360 === k} onClick={() => savePrefs({ view360: k })}>{n}</button>)}
+              </div>
+              <p className="hint">Zeigt bei Start, Umstiegen und Ziel einen Link „360°“. Erst wenn du ihn antippst, öffnet sich der gewählte Dienst am Standort der Haltestelle, bis dahin wird nichts von dort geladen. Die Abdeckung ist je nach Ort verschieden, der Blick kann auch auf der Straße statt am Bahnsteig beginnen.</p>
             </fieldset>
           </>}
           {tab === "db" && (

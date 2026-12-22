@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SettingsDialog } from "./SettingsDialog";
-import { makeTrip, putTrip, resetStore, selectTrip } from "../lib/trips";
+import { getStore, makeTrip, putTrip, resetStore, selectTrip } from "../lib/trips";
 import { sanitize } from "../lib/settings";
 
 const noop = () => {};
@@ -89,6 +89,26 @@ describe("Deutsche Bahn und Info", () => {
     add("Schule", "mvv", "de:09162:1", "de:09162:2"); open();
     fireEvent.click(screen.getByRole("tab", { name: "Ansicht" }));
     expect(screen.queryByText("App weitergeben")).toBeNull();
+  });
+});
+
+describe("360°-Ansicht", () => {
+  it("steht unter Ansicht, ist vorgewählt auf Google Street View und lässt sich umstellen und behalten", () => {
+    add("Schule", "mvv", "de:09162:1", "de:09162:2"); open();
+    fireEvent.click(screen.getByRole("tab", { name: "Ansicht" }));
+    expect(screen.getByRole("button", { name: "Google Street View" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Mapillary" }));
+    expect(screen.getByRole("button", { name: "Mapillary" })).toHaveAttribute("aria-pressed", "true");
+    expect(getStore().prefs.view360).toBe("mapillary");
+    resetStore();
+    expect(getStore().prefs.view360).toBe("mapillary");
+    fireEvent.click(screen.getByRole("button", { name: "Aus" }));
+    expect(getStore().prefs.view360).toBe("off");
+  });
+  it("ersetzt einen unbekannten gespeicherten Wert durch die Vorgabe", () => {
+    localStorage.setItem("abgefahren-trips", JSON.stringify({ trips: [], prefs: { view360: "bing" } }));
+    resetStore();
+    expect(getStore().prefs.view360).toBe("google");
   });
 });
 

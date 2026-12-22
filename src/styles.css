@@ -392,3 +392,4 @@ dialog.sheet::backdrop{background:rgba(8,10,28,.55)}
 .delbtn{width:100%}
 .delbtn:disabled{background:transparent;border-style:dashed;color:var(--muted);font-weight:500}
 .delbtn.bad:disabled{opacity:.5}
+.v360{font-size:.72rem;font-weight:700;margin-left:6px;padding:1px 6px;border:1px solid var(--line);border-radius:999px;color:var(--accent);text-decoration:none;white-space:nowrap;vertical-align:1px}

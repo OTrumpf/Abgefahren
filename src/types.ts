@@ -131,7 +131,9 @@ export type TripIcon = "schule" | "arbeit" | "zug" | "arzt" | "sport" | "musik" 
 /** Gespeicherte Strecke, z. B. „Schule“, „Arbeit“ oder „Zahnarzt“ */
 export interface Trip { id: string; name: string; icon: TripIcon; settings: Settings }
 export type Theme = "auto" | "light" | "dark";
-export interface Prefs { theme: Theme; autoTrip: boolean }
+/** 360°-Ansicht an Haltestellen: aus, Google Street View oder Mapillary */
+export type View360 = "off" | "google" | "mapillary";
+export interface Prefs { theme: Theme; autoTrip: boolean; view360: View360 }
 
 export interface GoneEntry {
   stop: string;
