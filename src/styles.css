@@ -367,5 +367,6 @@ dialog.sheet::backdrop{background:rgba(8,10,28,.55)}
 .stoprowwrap{display:flex;align-items:flex-start;gap:2px;background:var(--surface)}
 .stoprowwrap .grip{margin-top:26px}
 .stopmain{flex:1;min-width:0}
-.autopick{font-size:.8rem;font-weight:600;color:var(--accent);margin-top:2px}
+.lblrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.autopick{font-size:.8rem;font-weight:600;color:var(--accent)}
 .holnote{font-size:.85rem;color:var(--muted)}
