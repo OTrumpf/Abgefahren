@@ -17,6 +17,7 @@ const REFRESH_MS = 60000;
 const GENTLE_REFRESH_MS = 120000;   // Quellen, die um wenige Abfragen bitten
 const MAX_WAIT = 60;       // längste Wartezeit an einem Umstieg in Minuten
 const EXTRA_WAIT_MS = 2500;
+const EXTRA_WAIT_CACHED_MS = 1000;   // steht schon ein Zwischenstand da, nicht lange auf die Teilstrecken warten
 const ROUTES_KEY = "abgefahren-routes";
 const WATCH_KEY = "abgefahren-watch";
 
@@ -46,6 +47,8 @@ export interface Snapshot {
   cancelled: GoneEntry[];
   error: unknown;
   hasData: boolean;
+  /** Angezeigt wird ein gemerkter Zwischenstand, die Live-Suche läuft noch */
+  fromCache: "last" | "pattern" | null;
 }
 
 const vKey = (l: Leg) => `${l.line}@${+l.depPlan}`;
@@ -68,6 +71,8 @@ export class Engine {
   private loading = false;
   private switching = false;
   private lastOk: Date | null = null;
+  private fromCache: "last" | "pattern" | null = null;
+  private shownKey: string | null = null;   // Suche (Strecke, Richtung, Zeitpunkt), zu der die angezeigten Verbindungen gehören
   private error: unknown = null;
   private statusKind: StatusKind = "load";
   private statusText = "Lade Verbindungen …";
@@ -134,7 +139,7 @@ export class Engine {
   /** Zu einer anderen gespeicherten Strecke wechseln: Ansicht und Richtung beginnen neu */
   switchTrip(v: Settings): void {
     this.manualChoice = false; this.when = "now"; this.dir = autoDir(v);
-    this.conns = []; this.ctx = null; this.renderedDir = null; this.board = []; this.error = null; this.lastOk = null;
+    this.conns = []; this.ctx = null; this.renderedDir = null; this.board = []; this.error = null; this.lastOk = null; this.fromCache = null; this.shownKey = null;
     this.setStatus("load", "Lade Verbindungen …");
     this.applySettings(v, false);
   }
@@ -150,12 +155,17 @@ export class Engine {
 
   // ---------- Letzter Stand ----------
   private lastKey() { return `${this.pairKey()}|${this.when}`; }
-  /** Zuletzt geladene Verbindungen sofort zeigen, bis die neuen da sind */
-  private recall(): void {
-    const e = recallConns(this.lastKey());
-    if (!e) return;
-    this.conns = e.conns; this.ctx = this.plan().ctx; this.lastOk = e.at;
+  /** Gemerkte Verbindungen sofort zeigen, bis die neuen da sind; false, wenn nichts Brauchbares gespeichert ist */
+  private recall(): boolean {
+    const ctx = this.plan().ctx;
+    const e = recallConns(this.lastKey(), Date.now(), ctx.mode === "now" ? undefined : ctx.day);
+    if (!e) return false;
+    e.conns.forEach(c => { c.cached = e.kind; });
+    this.conns = e.conns; this.ctx = ctx; this.fromCache = e.kind; this.shownKey = this.lastKey();
+    this.lastOk = e.kind === "last" ? e.at : null;
+    this.setStatus("load", e.kind === "last" ? `Zwischenstand von ${fmt(e.at)} · wird aktualisiert` : "Gewohnte Fahrten · werden geprüft");
     this.recompute();
+    return true;
   }
 
   // ---------- Lebenszyklus ----------
@@ -183,7 +193,7 @@ export class Engine {
     return {
       version: this.version, viewKey: this.viewKey, settings: this.settings, dir: this.dir, when: this.when, loading: this.loading, switching: this.switching,
       status: { kind: this.statusKind, text: this.statusText }, ctx: this.ctx, conns: this.conns, ...this.view,
-      board: this.board, cancelled: this.cancelledList, error: this.error, hasData: this.conns.length > 0
+      board: this.board, cancelled: this.cancelledList, error: this.error, hasData: this.conns.length > 0, fromCache: this.fromCache
     };
   }
   /** Nur Anzeige-Zustand geändert (Laden, Status), die Verbindungen bleiben gleich */
@@ -224,7 +234,7 @@ export class Engine {
     if (d === this.dir) return false;
     this.dir = d; this.switchView(); return true;
   }
-  private switchView(): void { this.pickSig = null; this.loading = true; this.switching = true; this.notify(); this.load(); }
+  private switchView(): void { this.pickSig = null; if (this.shownKey !== this.lastKey()) this.recall(); this.loading = true; this.switching = true; this.notify(); this.load(); }
   setDir(d: Dir): void {
     if (this.dir === d && !this.loading) return;
     this.manualChoice = true;
@@ -324,7 +334,7 @@ export class Engine {
   async load(): Promise<void> {
     const my = ++this.loadSeq;
     this.loadedAt = Date.now();
-    this.loading = true; this.setStatus("load", "Aktualisiere …"); this.notify();
+    this.loading = true; if (!this.fromCache) this.setStatus("load", "Aktualisiere …"); this.notify();
     const { q, ctx, from } = this.plan();
     this.prefetchSegments(ctx, from);   // Teilstrecken schon während der Hauptsuche laden (Ergebnis liegt im SEG_CACHE)
     try {
@@ -341,13 +351,6 @@ export class Engine {
       }
       if (ctx.mode === "start") conns = conns.filter(c => c.arrPlan <= addMin(ctx.deadline!, 15) && c.depPlan >= ctx.first!);
       if (ctx.mode === "end") conns = conns.filter(c => c.depPlan >= ctx.earliest!).slice(0, 8);
-      let board: Departure[] | null = null;
-      try {
-        const lines = new Set(conns.map(c => c.firstVehicle.line));
-        const dests = new Set(conns.map(c => c.firstVehicle.dest));
-        const dep = await this.provider.departures(from, { limit: 40, types: [...new Set(["SBAHN", "REGIONAL_BUS", "BUS", ...conns.map(c => c.firstVehicle.type)])] });
-        board = dep.filter(d => lines.has(d.label) && (dests.size === 0 || dests.has(d.destination))).slice(0, 8);
-      } catch { board = null; }
       if (my !== this.loadSeq) return;
       const viewChanged = !this.ctx || this.ctx.mode !== ctx.mode || this.renderedDir !== this.dir;
       if (viewChanged) this.pickSig = null;
@@ -361,11 +364,11 @@ export class Engine {
         conns = merge(await extraP);
         if (my !== this.loadSeq) return;
       } else {
-        const got = await Promise.race([extraP, new Promise<null>(r => setTimeout(() => r(null), EXTRA_WAIT_MS))]);
+        const got = await Promise.race([extraP, new Promise<null>(r => setTimeout(() => r(null), this.fromCache ? EXTRA_WAIT_CACHED_MS : EXTRA_WAIT_MS))]);
         if (my !== this.loadSeq) return;
         if (got) { conns = merge(got); early = true; }
       }
-      this.conns = dropDetours(conns); this.ctx = ctx; this.board = board; this.error = null; this.lastOk = new Date();
+      this.conns = dropDetours(conns); this.ctx = ctx; this.error = null; this.lastOk = new Date(); this.fromCache = null; this.shownKey = this.lastKey();
       this.loading = false;
       if (viewChanged) this.cancelledList = [];
       this.rememberWatch(conns);
@@ -383,6 +386,12 @@ export class Engine {
         this.emit();
         if (dbConf()) dbCompare(this.conns, () => this.okStatus()).then(changed => { this.okStatus(); if (changed && my === this.loadSeq) this.emit(); });
       });
+      // Abfahrtstafel erst nach dem Anzeigen laden: Sie hält die Verbindungen sonst unnötig auf
+      this.loadBoard(conns, from).then(board => {
+        if (my !== this.loadSeq) return;
+        this.board = board;
+        this.emit();
+      });
       this.findCancelled(ctx, conns, from).then(list => {
         if (my !== this.loadSeq) return;
         this.cancelledList = list;
@@ -396,12 +405,21 @@ export class Engine {
     } catch (e) {
       if (my !== this.loadSeq) return;
       this.error = e;
-      this.setStatus("err", this.lastOk ? `Offline · Stand ${fmt(this.lastOk)}` : `Keine Verbindung zur Auskunft (${this.provider.name})`);
+      this.setStatus("err", this.lastOk ? `Offline · Stand ${fmt(this.lastOk)}` : this.fromCache ? "Offline · gewohnte Fahrten, nicht geprüft" : `Keine Verbindung zur Auskunft (${this.provider.name})`);
       this.loading = false;
       this.notify();
     } finally {
       if (my === this.loadSeq) { this.loading = false; this.switching = false; this.notify(); }
     }
+  }
+
+  private async loadBoard(conns: Conn[], from: string): Promise<Departure[] | null> {
+    try {
+      const lines = new Set(conns.map(c => c.firstVehicle.line));
+      const dests = new Set(conns.map(c => c.firstVehicle.dest));
+      const dep = await this.provider.departures(from, { limit: 40, types: [...new Set(["SBAHN", "REGIONAL_BUS", "BUS", ...conns.map(c => c.firstVehicle.type)])] });
+      return dep.filter(d => lines.has(d.label) && (dests.size === 0 || dests.has(d.destination))).slice(0, 8);
+    } catch { return null; }
   }
 
   // ---------- Ansicht berechnen ----------

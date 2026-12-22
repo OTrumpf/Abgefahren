@@ -73,6 +73,7 @@ select.tsel{-webkit-appearance:none;appearance:none;cursor:pointer;width:auto;ma
 @keyframes spin{to{transform:rotate(360deg)}}
 .tabpanel{display:flex;flex-direction:column;gap:20px;transition:opacity .15s}
 .stale .tabpanel{opacity:.45}
+.unchecked .tabpanel{opacity:.8}
 .tabs{position:fixed;inset:auto 0 0;z-index:20;display:flex;justify-content:center;background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .tabs button{position:relative;flex:1;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:.72rem;font-weight:600;padding:7px 4px 6px;border-radius:10px}
 .tabs button[aria-selected=true]{color:var(--accent)}
@@ -90,7 +91,7 @@ select.tsel{-webkit-appearance:none;appearance:none;cursor:pointer;width:auto;ma
 .nav button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:var(--ink-soft);color:var(--fg);padding:0}
 .count{display:flex;flex-direction:column;margin-top:6px}
 .count span{font-size:.95rem;font-weight:500}
-.count b{font:700 3.5rem/1 var(--f-display);letter-spacing:-.01em}
+.count b{font:700 2.75rem/1 var(--f-display);letter-spacing:-.01em}
 .countsub{margin-top:6px;font-size:.95rem;font-weight:500}
 .ribbon{display:flex;align-items:center;gap:3px;height:28px;margin:16px 0 6px}
 .ribbon span{flex:1 1 0;min-width:34px;height:28px;display:grid;place-items:center;border-radius:6px;background:var(--c);color:#fff;font:700 .95rem var(--f-display);overflow:hidden;white-space:nowrap;padding:0 4px}
@@ -98,7 +99,7 @@ select.tsel{-webkit-appearance:none;appearance:none;cursor:pointer;width:auto;ma
 .ribbon span.gone{opacity:.45;text-decoration:line-through}
 .ribbon .gap{flex:1 1 0;min-width:10px;height:3px;border-radius:2px;background:var(--ink-line)}
 .ribbon .gap.warn{background:var(--warn)} .ribbon .gap.bad{background:var(--bad)}
-.ends{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:700 1.35rem var(--f-display)}
+.ends{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font:700 1.7rem var(--f-display)}
 .ends .mid{font:500 .85rem var(--f-body);color:var(--muted);text-align:center}
 .panel .row2{margin-top:12px}
 .hero>.legs{border-top:0;padding:10px 16px 6px}
@@ -158,7 +159,7 @@ select.tsel{-webkit-appearance:none;appearance:none;cursor:pointer;width:auto;ma
 .card.dim summary{opacity:.62}
 .card summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
 .card summary::-webkit-details-marker{display:none}
-.card .times{font:700 1.4rem var(--f-display)}
+.card .times{font:700 1.55rem var(--f-display)}
 .card .meta{font-size:.85rem;color:var(--muted);text-align:right}
 .meta .ddate{font-weight:600;color:var(--fg);white-space:nowrap;margin-bottom:2px}
 .card .row2{grid-column:1/-1}
