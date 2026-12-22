@@ -4,10 +4,10 @@ import type { TransitProvider } from "../providers/types";
 import { MAX_STOPS } from "../lib/settings";
 import { GripButton, moveItem, SortableList } from "./SortableList";
 
-interface FieldProps { provider: TransitProvider; label: string; value: Stop | null; onChange: (s: Stop) => void; onRemove?: () => void; autoFocus?: boolean }
+interface FieldProps { provider: TransitProvider; label: string; value: Stop | null; onChange: (s: Stop) => void; onRemove?: () => void; autoFocus?: boolean; note?: string }
 
 /** Eine Haltestelle suchen und aus der Vorschlagsliste wählen */
-export function StopField({ provider, label, value, onChange, onRemove, autoFocus }: FieldProps) {
+export function StopField({ provider, label, value, onChange, onRemove, autoFocus, note }: FieldProps) {
   const [text, setText] = useState(value ? value.name : "");
   const [items, setItems] = useState<StopHit[] | null>(null);
   const [msg, setMsg] = useState("");
@@ -47,7 +47,7 @@ export function StopField({ provider, label, value, onChange, onRemove, autoFocu
   return (
     <div className="stopfield">
       <div className="stoprow">
-        <label>{label} ({provider.name})
+        <label><span className="lblrow"><span>{label} ({provider.name})</span>{note && <span className="autopick">{note}</span>}</span>
           <input ref={input} type="search" value={text} placeholder="Haltestelle suchen …" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="search"
             onChange={e => onInput(e.target.value)}
             onKeyDown={e => {
@@ -101,8 +101,8 @@ export function StopList({ provider, kind, list, onChange }: { provider: Transit
               <StopField provider={provider} label={`${label}${multi ? " " + (i + 1) : ""}`} value={s}
                 autoFocus={focusLast && i === list.length - 1}
                 onChange={n => onChange(list.map((x, k) => k === i ? n : x))}
+                note={multi && i === 0 ? "wird automatisch ausgewählt" : undefined}
                 onRemove={multi ? () => { keys.current.splice(i, 1); onChange(list.filter((_, k) => k !== i)); } : undefined} />
-              {multi && i === 0 && <div className="autopick">wird automatisch ausgewählt</div>}
             </div>
           </div>
         )} />
