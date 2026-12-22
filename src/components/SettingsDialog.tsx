@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { Stop, Theme, Trip } from "../types";
 import { dbErrText, dbState } from "../lib/db";
-import { dbAccess, MAX_TRIPS, moveTrip, removeTrips, saveDbAccess, savePrefs, tripLink, useStore } from "../lib/trips";
+import { dbAccess, moveTrip, removeTrips, saveDbAccess, savePrefs, tripLink, useStore } from "../lib/trips";
 import { copyText, shareText } from "../lib/share";
 import { daysText, stopTitle } from "../lib/format";
 import { getProvider, type TransitProvider } from "../providers";
 import { Dialog } from "./Dialog";
 import { Icon, TripGlyph } from "./Icons";
+import { NO_PM } from "../lib/nopm";
 import { QrCode } from "./QrCode";
 import { GripButton, SortableList } from "./SortableList";
 
@@ -22,7 +23,7 @@ function CopyUrl({ url }: { url: string }) {
   const [msg, setMsg] = useState("");
   return (
     <div className="copyrow">
-      <input type="text" readOnly value={url} aria-label="Adresse der App" onFocus={e => e.currentTarget.select()} />
+      <input type="text" readOnly {...NO_PM} value={url} aria-label="Adresse der App" onFocus={e => e.currentTarget.select()} />
       <button type="button" className="btn" onClick={async () => setMsg(await copyText(url) ? "Kopiert." : "Kopieren nicht möglich. Markiere die Adresse von Hand.")}>Kopieren</button>
       <span className="hint" role="status">{msg}</span>
     </div>
@@ -61,7 +62,6 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
   const dbText = !db.dbOn ? "Der Vergleich ist aus." : !ready ? "Es fehlen noch Client-ID und API-Key oder eine Proxy-Adresse." : dbState.status === "err" ? dbErrText(dbState.lastErr) : "Der Vergleich ist eingerichtet.";
   // Jeder Verbund und jede Datenquelle der gespeicherten Strecken genau einmal
   const providers = [...new Set(store.trips.map(t => getProvider(t.settings.providerId)))];
-  const full = store.trips.length >= MAX_TRIPS;
   const sources = [...new Set(providers.map(p => p.sourceNote))];
   const official = (p: TransitProvider) => <><a href={p.officialUrl} target="_blank" rel="noopener">{p.officialLabel}</a> ({p.longName})</>;
 
@@ -137,13 +137,13 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
           </>}
           {tab === "db" && (
             <form className="form" id="db-login" name="db-login" method="post" action="#" onSubmit={e => { e.preventDefault(); saveDbAccess({ dbOn: db.dbOn, dbProxy: db.dbProxy.trim(), dbId: db.dbId.trim(), dbKey: db.dbKey.trim() }); setSaved(true); onDbSaved(); }}>
-              <label className="chk"><input type="checkbox" name="db-on" autoComplete="off" checked={db.dbOn} onChange={e => patch({ dbOn: e.target.checked })} /> S-Bahn-Zeiten mit der Deutschen Bahn vergleichen</label>
+              <label className="chk"><input type="checkbox" name="db-on" {...NO_PM} checked={db.dbOn} onChange={e => patch({ dbOn: e.target.checked })} /> S-Bahn-Zeiten mit der Deutschen Bahn vergleichen</label>
               <p className="hint">Nutzt die kostenlose DB-Schnittstelle „OpenBoards“ (DB API Marketplace, Plan „Free“). DB-Zeiten erscheinen nur, wenn sie abweichen. Trage Client-ID und API-Key ein oder die Adresse eines eigenen Proxys. Die Angaben gelten für alle Strecken und bleiben auf diesem Gerät.</p>
               <p className="hint">Client-ID und API-Key beantragst du kostenlos im <a href={DB_MARKETPLACE_URL} target="_blank" rel="noopener">DB API Marketplace (Produkt OpenBoards)</a>. Dafür brauchst du ein DB-Konto und legst dort eine Anwendung an, die OpenBoards abonniert.</p>
               {/* Echtes Anmeldeformular mit username/password: Passwortmanager (iCloud-Schlüsselbund, 1Password, Google) erkennen und speichern es so */}
               <label>DB Client-ID<input type="text" id="db-client-id" name="username" value={db.dbId} autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="text" onChange={e => patch({ dbId: e.target.value })} /></label>
               <label>DB API-Key (Client-Secret)<input type="password" id="db-api-key" name="password" value={db.dbKey} autoComplete="current-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => patch({ dbKey: e.target.value })} /></label>
-              <label>Proxy-Adresse (optional)<input type="url" name="db-proxy" value={db.dbProxy} placeholder="https://…workers.dev" autoComplete="off" data-1p-ignore data-lpignore="true" autoCapitalize="off" spellCheck={false} onChange={e => patch({ dbProxy: e.target.value })} /></label>
+              <label>Proxy-Adresse (optional)<input type="url" name="db-proxy" value={db.dbProxy} placeholder="https://…workers.dev" {...NO_PM} autoCapitalize="off" spellCheck={false} onChange={e => patch({ dbProxy: e.target.value })} /></label>
               <p className="hint">{dbText}</p>
               <div className="btnrow"><span className="hint" role="status">{saved ? "Gespeichert." : ""}</span><button type="submit" className="btn primary">Speichern</button></div>
             </form>
@@ -163,10 +163,8 @@ export function SettingsDialog({ onClose, onEdit, onAdd, onDbSaved }: { onClose:
                 <ul>{providers.map(p => <li key={p.id}>{official(p)}</li>)}</ul></>}
             <h3>Mehr</h3>
             <p><a href="#/impressum" onClick={onClose}>Impressum und Datenschutz</a></p>
-            <p>
-              <a className="btn" href="#/einfuehrung" aria-disabled={full} onClick={e => { if (full) e.preventDefault(); else onClose(); }}>Einführung erneut starten</a>
-            </p>
-            <p className="hint">{full ? `Es sind schon ${MAX_TRIPS} Strecken gespeichert. Lösche zuerst eine, dann kannst du die Einführung für eine neue Strecke starten.` : "Zeigt die Einrichtung wie beim ersten Start. Deine Strecken und der DB-Zugang bleiben erhalten, die neue Strecke kommt dazu."}</p>
+            <p><a className="btn" href="#/einfuehrung" onClick={onClose}>Einführung erneut starten</a></p>
+            <p className="hint">Zeigt die Einrichtung wie beim ersten Start, vorausgefüllt mit den Angaben der aktuellen Strecke. Am Ende wird diese Strecke aktualisiert. Andere Strecken und der DB-Zugang bleiben unverändert, mit „Abbrechen“ ändert sich nichts.</p>
             <p>Version {__APP_VERSION__}</p>
           </div>}
         </div>

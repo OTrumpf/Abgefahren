@@ -91,3 +91,13 @@ describe("Deutsche Bahn und Info", () => {
     expect(screen.queryByText("App weitergeben")).toBeNull();
   });
 });
+
+describe("Passwortmanager", () => {
+  it("bleibt bei den DB-Zugangsdaten erlaubt und ist bei anderen Feldern ausgeschlossen", () => {
+    add("Schule", "mvv", "de:09162:1", "de:09162:2"); open();
+    fireEvent.click(screen.getByRole("tab", { name: "Deutsche Bahn" }));
+    expect(screen.getByLabelText("DB Client-ID")).not.toHaveAttribute("data-1p-ignore");
+    expect(screen.getByLabelText(/DB API-Key/)).not.toHaveAttribute("data-1p-ignore");
+    expect(screen.getByLabelText(/Proxy-Adresse/)).toHaveAttribute("data-1p-ignore");
+  });
+});

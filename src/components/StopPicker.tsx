@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NO_PM } from "../lib/nopm";
 import type { Stop, StopHit } from "../types";
 import type { TransitProvider } from "../providers/types";
 import { MAX_STOPS } from "../lib/settings";
@@ -48,7 +49,7 @@ export function StopField({ provider, label, value, onChange, onRemove, autoFocu
     <div className="stopfield">
       <div className="stoprow">
         <label><span className="lblrow"><span>{label} ({provider.name})</span>{note && <span className="autopick">{note}</span>}</span>
-          <input ref={input} type="search" value={text} placeholder="Haltestelle suchen …" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="search"
+          <input ref={input} type="search" value={text} placeholder="Haltestelle suchen …" {...NO_PM} autoCapitalize="off" spellCheck={false} enterKeyHint="search"
             onChange={e => onInput(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter") { e.preventDefault(); if (items && items[0]) pick(items[0]); }
