@@ -288,6 +288,27 @@ dialog.sheet::backdrop{background:rgba(8,10,28,.55)}
 .sharebox{padding:12px 6px 4px 0;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .qr{text-align:center} .qr svg{width:min(230px,100%);height:auto;background:#fff;border-radius:10px}
 .about{font-size:.92rem;line-height:1.55} .about p{margin:0 0 12px} .about ul{margin:-6px 0 12px;padding-left:20px} .about li{margin-bottom:4px} .about a{color:var(--accent)}
+/* Strecken-Dialog: Abschnitte als Karten, Zeiten nebeneinander, Minuten mit Plus und Minus */
+.form fieldset.card{background:var(--surface);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:14px;padding:14px;display:block}
+.form fieldset.card legend{float:left;width:100%;padding:0;margin:0 0 12px}
+.form fieldset.card legend+*{clear:both}
+.form fieldset.card>*:not(legend)+*{margin-top:12px}
+.sheet-body>*{flex:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .pair input[type=time]{width:100%;text-align:left;background:var(--surface-2);font-variant-numeric:tabular-nums}
+.pair input::-webkit-date-and-time-value{text-align:left}
+.steprow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.steplabel{flex:1 1 auto;min-width:0;font-size:.92rem;font-weight:500;display:flex;flex-direction:column}
+.steplabel small{font-size:.8rem;color:var(--muted);font-weight:400}
+.stepper{flex:none;display:flex;align-items:center;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stepper button{width:44px;height:44px;border:0;background:transparent;color:var(--accent);font:600 1.4rem/1 var(--f-body);padding:0;cursor:pointer}
+.stepper button:disabled{color:var(--muted);opacity:.45;cursor:default}
+.stepper button:active:not(:disabled){background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.form .stepper input[type=number]{width:46px;height:44px;border:0;border-radius:0;background:transparent;padding:0;text-align:right;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stepper .unit{font-size:.85rem;color:var(--muted);padding:0 4px 0 3px}
+.leadsum{display:flex;flex-direction:column;gap:2px;font-size:.88rem;color:var(--muted);background:color-mix(in srgb,var(--accent) 9%,var(--surface));border-radius:10px;padding:10px 12px}
+.leadsum b{color:var(--fg);font-variant-numeric:tabular-nums}
 @media (max-width:640px){dialog.sheet{margin:auto 0 0;width:100vw;max-width:100vw;height:calc(100dvh - 24px - env(safe-area-inset-top,0px));max-height:none;border-radius:20px 20px 0 0;animation:rise .22s ease-out}}
 @keyframes rise{from{transform:translateY(40px);opacity:0}}
 

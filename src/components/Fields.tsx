@@ -67,12 +67,30 @@ export function RouteFields({ d, set }: { d: Draft; set: Patch }) {
   return <><ModeField d={d} set={set} /><ProviderField d={d} set={set} /><StopFields d={d} set={set} /></>;
 }
 
+/** Zahlenfeld mit Minus- und Plus-Taste; Tippen bleibt möglich */
+function Stepper({ label, hint, value, min, max, step, onChange }: { label: string; hint?: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void }) {
+  const cur = Number.isFinite(value) ? value : min;
+  const go = (v: number) => onChange(Math.min(max, Math.max(min, v)));
+  return (
+    <div className="steprow">
+      <span className="steplabel">{label}{hint && <small>{hint}</small>}</span>
+      <span className="stepper">
+        <button type="button" aria-label={`${label}: weniger`} disabled={cur <= min} onClick={() => go(cur - step)}>−</button>
+        <input type="number" aria-label={`${label} (Minuten)`} min={min} max={max} step={step} inputMode="numeric" required value={Number.isFinite(value) ? value : ""} onChange={e => onChange(e.target.value === "" ? NaN : Number(e.target.value))} />
+        <span className="unit" aria-hidden="true">min</span>
+        <button type="button" aria-label={`${label}: mehr`} disabled={cur >= max} onClick={() => go(cur + step)}>+</button>
+      </span>
+    </div>
+  );
+}
+
 export function TimeFields({ d, set }: { d: Draft; set: Patch }) {
   const t = termsOf(d.mode);
   const st = parseHM(d.schoolStart, { h: 7, m: 55 }), en = parseHM(d.schoolEnd, { h: 12, m: 45 });
   const toggle = (day: number) => { const n = d.days.includes(day) ? d.days.filter(x => x !== day) : [...d.days, day].sort(); if (n.length) set({ days: n }); };
+  const sl = Number.isFinite(d.startLead) ? d.startLead : 0, el = Number.isFinite(d.endLead) ? d.endLead : 0;
   return <>
-    <fieldset>
+    <fieldset className="card">
       <legend>Tage</legend>
       <div className="days" role="group" aria-label="Wochentage">
         {([[1, "Mo", "Montag"], [2, "Di", "Dienstag"], [3, "Mi", "Mittwoch"], [4, "Do", "Donnerstag"], [5, "Fr", "Freitag"], [6, "Sa", "Samstag"], [0, "So", "Sonntag"]] as const).map(([n, s, l]) =>
@@ -80,30 +98,27 @@ export function TimeFields({ d, set }: { d: Draft; set: Patch }) {
       </div>
       <p className="hint">Fahrten für {t.begin} und {t.end} werden für den nächsten dieser Tage gesucht ({daysText(d.days)}).</p>
     </fieldset>
-    <fieldset>
+    <fieldset className="card">
       <legend>{t.period}</legend>
-      <label>{t.begin}<input type="time" value={d.schoolStart} required onChange={e => set({ schoolStart: e.target.value })} /></label>
-      <label>{t.end}<input type="time" value={d.schoolEnd} required onChange={e => set({ schoolEnd: e.target.value })} /></label>
+      <div className="pair">
+        <label>{t.begin}<input type="time" value={d.schoolStart} required onChange={e => set({ schoolStart: e.target.value })} /></label>
+        <label>{t.end}<input type="time" value={d.schoolEnd} required onChange={e => set({ schoolEnd: e.target.value })} /></label>
+      </div>
     </fieldset>
-    <fieldset>
+    <fieldset className="card">
       <legend>Fußweg zur Haltestelle</legend>
-      <label>Von zu Hause zum Start
-        <span className="inrow"><input type="number" min={0} max={60} inputMode="numeric" value={Number.isFinite(d.walkStart) ? d.walkStart : ""} onChange={e => set({ walkStart: e.target.value === "" ? NaN : Number(e.target.value) })} /> <span>min</span></span>
-      </label>
-      <label>Von der Zielhaltestelle bis ans Ziel
-        <span className="inrow"><input type="number" min={0} max={60} inputMode="numeric" value={Number.isFinite(d.walkEnd) ? d.walkEnd : ""} onChange={e => set({ walkEnd: e.target.value === "" ? NaN : Number(e.target.value) })} /> <span>min</span></span>
-      </label>
+      <Stepper label="Von zu Hause zum Start" value={d.walkStart} min={0} max={60} step={1} onChange={walkStart => set({ walkStart })} />
+      <Stepper label="Von der Zielhaltestelle bis ans Ziel" value={d.walkEnd} min={0} max={60} step={1} onChange={walkEnd => set({ walkEnd })} />
       <p className="hint">Damit sagt dir die App, wann du losgehen musst, und plant den Weg am Ziel ein. 0 lässt den Fußweg weg.</p>
     </fieldset>
-    <fieldset>
+    <fieldset className="card">
       <legend>Angezeigte Verbindungen</legend>
-      <label>{t.hin}: Verbindungen ab
-        <span className="inrow"><input type="number" min={20} max={240} step={5} inputMode="numeric" required value={d.startLead} onChange={e => set({ startLead: e.target.value === "" ? NaN : Number(e.target.value) })} /> <span>min vor {t.begin}</span></span>
-      </label>
-      <label>{t.rueck}: Verbindungen ab
-        <span className="inrow"><input type="number" min={0} max={120} step={5} inputMode="numeric" required value={d.endLead} onChange={e => set({ endLead: e.target.value === "" ? NaN : Number(e.target.value) })} /> <span>min vor {t.end}</span></span>
-      </label>
-      <div className="hint">{t.hin}: Abfahrten ab {minusTime(st.h, st.m, Number.isFinite(d.startLead) ? d.startLead : 0)} Uhr · {t.rueck}: Abfahrten ab {minusTime(en.h, en.m, Number.isFinite(d.endLead) ? d.endLead : 0)} Uhr</div>
+      <Stepper label={`${t.hin}: Verbindungen ab`} hint={`vor ${t.begin}`} value={d.startLead} min={20} max={240} step={5} onChange={startLead => set({ startLead })} />
+      <Stepper label={`${t.rueck}: Verbindungen ab`} hint={`vor ${t.end}`} value={d.endLead} min={0} max={120} step={5} onChange={endLead => set({ endLead })} />
+      <div className="leadsum" aria-live="polite">
+        <span>{t.hin}: Abfahrten ab <b>{minusTime(st.h, st.m, sl)} Uhr</b></span>
+        <span>{t.rueck}: Abfahrten ab <b>{minusTime(en.h, en.m, el)} Uhr</b></span>
+      </div>
     </fieldset>
   </>;
 }
