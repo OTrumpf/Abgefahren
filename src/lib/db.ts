@@ -206,3 +206,11 @@ export function legDone(l: Leg, kind: Kind, now: number = Date.now()): { t: Date
   const t = kind === "dp" ? l.depReal : l.arrReal;
   return +t <= now ? { t, db: false } : null;
 }
+
+/** Zwei Ausfallmeldungen derselben Haltestelle, Linie und Richtung, die nur wenige Minuten auseinanderliegen, sind ein Zug
+ *  (Verbund und DB nennen für denselben Zug teils unterschiedliche Planzeiten). Gleiche Richtung fährt sonst im Takt von ≥ 20 min. */
+export const SAME_TRAIN_MIN = 6;
+export function sameTrainSlot(a: { stop: string; line: string; dest: string; depPlan: Date }, b: { stop: string; line: string; dest: string; depPlan: Date }): boolean {
+  return a.stop === b.stop && lineKey(a.line) === lineKey(b.line) && nameMatch(a.dest, b.dest)
+    && Math.abs(+a.depPlan - +b.depPlan) <= SAME_TRAIN_MIN * 60000;
+}
