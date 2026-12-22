@@ -55,7 +55,7 @@ describe("Strecken sortieren und auswählen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Auswahl" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Arzt auswählen" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Arbeit auswählen" }));
-    fireEvent.click(screen.getByRole("button", { name: "2 löschen" }));
+    fireEvent.click(screen.getByRole("button", { name: "2 Strecken löschen" }));
     expect(names()).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Löschen" }));
     expect(names()).toEqual(["Schule"]);
@@ -64,7 +64,7 @@ describe("Strecken sortieren und auswählen", () => {
     three(); open();
     fireEvent.click(screen.getByRole("button", { name: "Auswahl" }));
     fireEvent.click(screen.getByRole("button", { name: "Alle" }));
-    expect(screen.getByRole("button", { name: "3 löschen" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "3 Strecken löschen" })).toBeDisabled();
   });
 });
 

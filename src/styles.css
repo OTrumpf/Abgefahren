@@ -366,7 +366,6 @@ dialog.sheet::backdrop{background:rgba(8,10,28,.55)}
 /* Einstellungen: Auswahl-Modus, Kopierzeile, Reiter, Überschriften der Info-Seite */
 .selbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .selbar .hint{flex:1;min-width:0}
-.pickrow{cursor:pointer;min-height:44px} .pickrow input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0 10px 0 2px}
 .triplist li.sortitem{padding-left:2px}
 .copyrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .copyrow input{flex:1 1 200px;min-width:0}
@@ -382,3 +381,14 @@ dialog.sheet::backdrop{background:rgba(8,10,28,.55)}
 .lblrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .autopick{font-size:.8rem;font-weight:600;color:var(--accent)}
 .holnote{font-size:.85rem;color:var(--muted)}
+
+/* Auswahl-Modus: gleiche Zeilen wie die normale Liste, runde Auswahlkreise, ganze Zeile antippbar */
+.form label.pickrow{flex-direction:row;align-items:center;gap:4px;font-size:inherit;font-weight:inherit;cursor:pointer;min-height:48px;-webkit-tap-highlight-color:transparent}
+.pickrow .tripinfo{text-align:left}
+.pickrow input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:26px;height:26px;margin:0 12px 0 6px;border-radius:50%;border:2px solid color-mix(in srgb,var(--muted) 70%,transparent);background:transparent center/16px no-repeat;transition:background-color .12s,border-color .12s}
+.pickrow input[type=checkbox]:checked{background-color:var(--accent);border-color:var(--accent);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.pickrow input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.triplist li.picked{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.delbtn{width:100%}
+.delbtn:disabled{background:transparent;border-style:dashed;color:var(--muted);font-weight:500}
+.delbtn.bad:disabled{opacity:.5}
