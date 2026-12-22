@@ -1,6 +1,8 @@
 import { Fragment, useState } from "react";
 import type { CSSProperties } from "react";
-import type { Conn, Ctx, GoneEntry, Leg } from "../types";
+import type { Conn, Ctx, GoneEntry, Leg, LatLng } from "../types";
+import { useStore } from "../lib/trips";
+import { view360Url } from "../lib/view360";
 import type { AltMenu, View } from "../engine/Engine";
 import { useEngine } from "../engine/context";
 import { connStatus, leaveAt, railFix, railP, transferWalking, walkingAt as walkingAtLeg, walkingNow } from "../lib/conn";
@@ -72,6 +74,14 @@ function AltSelect({ v, ti, hero }: { v: View; ti: number; hero: boolean }) {
   );
 }
 
+/** Link zur 360°-Ansicht einer Haltestelle (nur, wenn in den Einstellungen eingeschaltet) */
+function View360Link({ p, name }: { p: LatLng | null; name: string }) {
+  const kind = useStore().prefs.view360;
+  const url = view360Url(kind, p);
+  if (!url) return null;
+  return <> <a className="v360" href={url} target="_blank" rel="noopener noreferrer" aria-label={`360°-Ansicht von ${name} öffnen (${kind === "google" ? "Google Street View" : "Mapillary"})`}>360°</a></>;
+}
+
 function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
   useTick();
   const c = v.conn;
@@ -95,7 +105,7 @@ function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
               ? <div className="dir"><WalkIcon walking={walkingAt(i)} /> {l.dur} min nach {l.to}</div>
               : <>
                 <div>
-                  <span className="stn">{l.from}</span>
+                  <span className="stn">{l.from}</span><View360Link p={l.fromLL} name={l.from} />
                   {wx && <Wx p={l.fromLL} time={l.depReal} />}
                   {l.platform ? <> <span className="dir plat">Gl./Steig {l.platform}{l.platformChanged ? " (geändert)" : ""}</span></> : null}
                 </div>
@@ -104,7 +114,7 @@ function Legs({ v, role }: { v: View; role: "hero" | "card" }) {
                   {dbDone(l, "dp") ? null : <Delay delay={l.depDelay} rt={l.rt} cancelled={legCancelled(l)} />}{" "}<Done leg={l} kind="dp" />
                 </div>
                 <div className="dir">
-                  an {l.to} <TimeView planned={l.arrPlan} real={l.arrReal} delay={l.arrDelay} rt={l.rt} /><DbTag leg={l} kind="ar" />{" "}
+                  an {l.to}{l === lastV && <View360Link p={l.toLL} name={l.to} />} <TimeView planned={l.arrPlan} real={l.arrReal} delay={l.arrDelay} rt={l.rt} /><DbTag leg={l} kind="ar" />{" "}
                   <Done leg={l} kind="ar" />{wx && l === lastV && <Wx p={l.toLL} time={l.arrReal} />}
                 </div>
                 {l.msgs.map((m, k) => <div key={k} className="note">⚠︎ {m}</div>)}

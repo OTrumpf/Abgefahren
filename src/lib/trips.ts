@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Dir, ModeId, When, Prefs, Settings, Trip, TripIcon } from "../types";
 import { loadSettings, parseHM, sanitize, saveSettings } from "./settings";
 import { getProvider } from "../providers";
+import { isView360 } from "./view360";
 import { defaultState, holidayData, holidayOn } from "./holidays";
 
 export const TRIPS_KEY = "abgefahren-trips";
@@ -17,7 +18,7 @@ export const defaultIcon = (m: ModeId): TripIcon => ICON_OF[m];
 export const defaultName = (m: ModeId): string => ({ schule: "Schule", arbeit: "Arbeit", pendeln: "Pendeln", termin: "Termin" })[m];
 
 export interface Store { active: string; trips: Trip[]; prefs: Prefs; pickedAt: number }
-const PREFS: Prefs = { theme: "auto", autoTrip: true };
+const PREFS: Prefs = { theme: "auto", autoTrip: true, view360: "google" };
 
 let store: Store | null = null;
 const subs = new Set<() => void>();
@@ -42,7 +43,7 @@ function read(): Store {
   const p = raw?.prefs || {};
   return {
     trips, active: trips.some(t => t.id === raw?.active) ? raw.active : trips[0]?.id ?? "",
-    prefs: { theme: ["auto", "light", "dark"].includes(p.theme) ? p.theme : PREFS.theme, autoTrip: typeof p.autoTrip === "boolean" ? p.autoTrip : PREFS.autoTrip },
+    prefs: { theme: ["auto", "light", "dark"].includes(p.theme) ? p.theme : PREFS.theme, autoTrip: typeof p.autoTrip === "boolean" ? p.autoTrip : PREFS.autoTrip, view360: isView360(p.view360) ? p.view360 : PREFS.view360 },
     pickedAt: Number(raw?.pickedAt) || 0
   };
 }
