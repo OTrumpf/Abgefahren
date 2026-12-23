@@ -13,6 +13,8 @@ import { connText, saveIcs, shareText } from "../lib/share";
 import { Icon } from "./Icons";
 import { MapBox, MapView } from "./MapView";
 import { lineKey } from "../lib/db";
+import { noConnText } from "../lib/noconn";
+import { defaultState, holidayData, holidayOn } from "../lib/holidays";
 
 // Aufgeklappt-Zustand an der Basisverbindung merken, damit er beim Wechsel des Anschlusses erhalten bleibt
 const OPEN_X = new Set<string>();
@@ -213,7 +215,7 @@ export function Hero({ v, ctx, nav, error, unchecked = null }: { v: View | null;
   if (!c) return (
     <section className="hero notice" aria-live="polite">
       <h2>Keine Verbindung gefunden</h2>
-      <p>{ctx.mode === "now" ? (ctx.at ? "Ab dieser Uhrzeit fährt in den nächsten zwei Stunden auf dieser Strecke nichts." : "In den nächsten zwei Stunden fährt auf dieser Strecke nichts.") : "Für diesen Zeitraum gibt es auf dieser Strecke keine Fahrt. Mehr Vorlauf in den Einstellungen der Strecke hilft oft."}</p>
+      <p>{noConnText(ctx, ctx.day && engine.settings.mode === "schule" ? holidayOn(holidayData(engine.settings.holidayState || defaultState(engine.settings.providerId))?.items, ctx.day) : null)}</p>
     </section>
   );
   const h = headline(c, ctx, new Date()), st = connStatus(c, ctx);
