@@ -137,12 +137,12 @@ function Main() {
             <button key={d} type="button" aria-pressed={s.dir === d} onClick={() => engine.setDir(d)}>{d === "hin" ? terms.hin : terms.rueck}</button>
           ))}
         </div>
-        {isFlexible(s.settings.mode) ? <>
+        {isFlexible(s.settings.mode) ? <div className="whenrow">
           <div className="seg when" role="group" aria-label="Zeitpunkt">
             <button type="button" aria-pressed={s.offset === 0} onClick={() => engine.setOffset(0)}><b>Jetzt</b><small>Nächste Fahrt</small></button>
           </div>
           <DepartureSlider offset={s.offset} onCommit={m => engine.setOffset(m)} />
-        </> : <div className="seg when" role="group" aria-label="Zeitpunkt">
+        </div> : <div className="seg when" role="group" aria-label="Zeitpunkt">
           <button type="button" aria-pressed={s.when === "now"} onClick={() => engine.setWhen("now")}><b>Jetzt</b><small>Nächste Fahrt</small></button>
           <button type="button" aria-pressed={s.when === "start"} onClick={() => engine.setWhen("start")}><b>{hm(s.settings.schoolStart)}</b><small>{terms.begin}</small></button>
           <button type="button" aria-pressed={s.when === "end"} onClick={() => engine.setWhen("end")}><b>{hm(s.settings.schoolEnd)}</b><small>{terms.end}</small></button>
