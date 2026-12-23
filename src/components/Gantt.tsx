@@ -11,6 +11,7 @@ import type { ModeId } from "../types";
 const PX_MAX = 9;   // Pixel pro Minute bei maximaler Vergrößerung (bisherige Darstellung)
 const ZOOMS = [0.25, 0.35, 0.5, 0.7, 1];   // 1 = max. Vergrößerung
 const TOP = 34, ROW_H = 34;
+const markColor = (cls: "bad" | "ok" | "now") => cls === "now" ? "var(--fg)" : cls === "bad" ? "var(--bad)" : "var(--ok)";
 
 export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best: Conn | null; ctx: Ctx; mode: ModeId; viewKey: number }) {
   const scroll = useRef<HTMLDivElement>(null);
@@ -94,14 +95,11 @@ export function Gantt({ conns, best, ctx, mode, viewKey }: { conns: Conn[]; best
         <div className="gfix"><svg width={58} height={H} viewBox={`0 0 58 ${H}`}>{rows.map(r => r.fixed)}</svg></div>
         <div className="gscroll" ref={scroll}>
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Zeitstrahl der Verbindungen">
-            {grid}{rows.map(r => r.main)}
-            {marks.map(m => {
-              const col = m.cls === "now" ? "var(--fg)" : m.cls === "bad" ? "var(--bad)" : "var(--ok)";
-              return <g key={m.label}>
-                <line x1={x(m.t)} x2={x(m.t)} y1={TOP - 8} y2={H - 16} stroke={col} strokeWidth={2} strokeDasharray={m.cls === "now" ? "4 3" : undefined} />
-                <text x={x(m.t) + 4} y={H - 4} style={{ fill: col, fontWeight: 700, fontSize: 12 }}>{m.label} {fmt(new Date(m.t))}</text>
-              </g>;
-            })}
+            {grid}
+            {/* Marken-Linien hinter den Balken, damit Beschriftungen lesbar bleiben */}
+            {marks.map(m => <line key={`ml${m.label}`} x1={x(m.t)} x2={x(m.t)} y1={TOP - 8} y2={H - 16} stroke={markColor(m.cls)} strokeWidth={2} strokeDasharray={m.cls === "now" ? "4 3" : undefined} />)}
+            {rows.map(r => r.main)}
+            {marks.map(m => <text key={`mt${m.label}`} x={x(m.t) + 4} y={H - 4} style={{ fill: markColor(m.cls), fontWeight: 700, fontSize: 12 }}>{m.label} {fmt(new Date(m.t))}</text>)}
           </svg>
         </div>
       </div>
