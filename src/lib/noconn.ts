@@ -3,6 +3,7 @@ import { fmt, fmtShortDay } from "./format";
 
 /** Text unter „Keine Verbindung gefunden“: nennt Tag, Uhrzeit und (falls bekannt) die Ferien */
 export function noConnText(ctx: Ctx, holiday?: { name: string } | null): string {
+  if (ctx.mode === "now" && ctx.at) return `Ab ${fmt(ctx.at)} Uhr fährt in den nächsten zwei Stunden auf dieser Strecke nichts.`;
   if (ctx.mode === "now") return "In den nächsten zwei Stunden fährt auf dieser Strecke nichts.";
   const day = ctx.day ? fmtShortDay(ctx.day) : "";
   const ferien = holiday ? ` (${holiday.name})` : "";

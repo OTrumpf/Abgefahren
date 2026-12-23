@@ -83,7 +83,7 @@ export interface Departure {
 
 export type Dir = "hin" | "rueck";
 export type When = "now" | "start" | "end";
-export type ModeId = "schule" | "arbeit" | "pendeln" | "termin";
+export type ModeId = "schule" | "arbeit" | "pendeln" | "termin" | "unregelmaessig";
 
 export interface Settings {
   providerId: string;
@@ -114,6 +114,8 @@ export interface Settings {
 export interface Ctx {
   mode: When;
   now: Date;
+  /** Abfahrt ab diesem Zeitpunkt (Regler bei „Unregelmäßig“); fehlt = jetzt */
+  at?: Date;
   day?: Date;
   deadline?: Date;
   latest?: Date;

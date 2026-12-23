@@ -2,7 +2,7 @@
 // Die aktive Strecke wird zusätzlich unter dem bisherigen Schlüssel abgelegt, damit eine ältere App-Version weiterläuft.
 import { useSyncExternalStore } from "react";
 import type { Dir, ModeId, When, Prefs, Settings, Trip, TripIcon } from "../types";
-import { loadSettings, parseHM, sanitize, saveSettings } from "./settings";
+import { isFlexible, loadSettings, parseHM, sanitize, saveSettings } from "./settings";
 import { getProvider } from "../providers";
 import { isView360 } from "./view360";
 import { defaultState, holidayData, holidayOn } from "./holidays";
@@ -13,9 +13,9 @@ export const TRIP_ICONS: { id: TripIcon; label: string }[] = [
   { id: "schule", label: "Schule" }, { id: "arbeit", label: "Arbeit" }, { id: "zug", label: "Bahn" }, { id: "arzt", label: "Arzt" },
   { id: "sport", label: "Sport" }, { id: "musik", label: "Musik" }, { id: "einkauf", label: "Einkauf" }, { id: "herz", label: "Familie und Freunde" }
 ];
-const ICON_OF: Record<ModeId, TripIcon> = { schule: "schule", arbeit: "arbeit", pendeln: "zug", termin: "arzt" };
+const ICON_OF: Record<ModeId, TripIcon> = { schule: "schule", arbeit: "arbeit", pendeln: "zug", termin: "arzt", unregelmaessig: "herz" };
 export const defaultIcon = (m: ModeId): TripIcon => ICON_OF[m];
-export const defaultName = (m: ModeId): string => ({ schule: "Schule", arbeit: "Arbeit", pendeln: "Pendeln", termin: "Termin" })[m];
+export const defaultName = (m: ModeId): string => ({ schule: "Schule", arbeit: "Arbeit", pendeln: "Pendeln", termin: "Termin", unregelmaessig: "Unregelmäßig" })[m];
 
 export interface Store { active: string; trips: Trip[]; prefs: Prefs; pickedAt: number }
 const PREFS: Prefs = { theme: "auto", autoTrip: true, view360: "google" };
@@ -114,6 +114,7 @@ const toMin = (v: string, d: number) => { const t = parseHM(v); return t ? t.h *
 
 /** Hinweg bis kurz nach Beginn (höchstens zwei Stunden, höchstens bis zur Mitte), danach Rückweg */
 export function autoDir(s: Settings, now = new Date()): Dir {
+  if (isFlexible(s.mode)) return "hin";
   const begin = toMin(s.schoolStart, 475), end = toMin(s.schoolEnd, 765), m = mins(now);
   const turn = end > begin ? begin + Math.min(120, (end - begin) / 2) : begin + 120;
   if (s.days.includes(now.getDay())) return m < turn ? "hin" : "rueck";
@@ -122,7 +123,7 @@ export function autoDir(s: Settings, now = new Date()): Dir {
 }
 
 /** Vorgewählte Ansicht: Hinweg zeigt die Fahrt zu Beginn, Rückweg die Fahrt zu Ende („Jetzt“ bleibt von Hand wählbar) */
-export const autoWhen = (d: Dir): When => d === "hin" ? "start" : "end";
+export const autoWhen = (d: Dir, s?: Settings): When => s && isFlexible(s.mode) ? "now" : d === "hin" ? "start" : "end";
 
 /** Schulweg und geladene Ferien: Liegt der Tag in den Ferien? Ohne Daten gilt der Tag als Schultag. */
 export function inHolidays(s: Settings, day: Date): boolean {
@@ -136,6 +137,7 @@ export function dueTrip(trips: Trip[], now = new Date()): Trip | null {
   let best: { t: Trip; d: number } | null = null;
   for (const t of trips) {
     const s = t.settings;
+    if (isFlexible(s.mode)) continue;   // keine festen Tage und Zeiten
     if (!s.days.includes(now.getDay()) || inHolidays(s, now)) continue;
     const begin = toMin(s.schoolStart, 475), end = toMin(s.schoolEnd, 765);
     const out = begin - m, back = m - end;

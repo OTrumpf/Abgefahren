@@ -1,7 +1,7 @@
 import type { ModeId, Settings, Stop } from "../types";
 import { NO_PM } from "../lib/nopm";
 import { PROVIDERS, getProvider } from "../providers";
-import { MODES, MODE_IDS, parseHM, termsOf } from "../lib/settings";
+import { isFlexible, MODES, MODE_IDS, parseHM, termsOf } from "../lib/settings";
 import { daysText, minusTime } from "../lib/format";
 import { StopList } from "./StopPicker";
 
@@ -13,7 +13,8 @@ export const PRESETS: Record<ModeId, Pick<Settings, "schoolStart" | "schoolEnd" 
   schule: { schoolStart: "08:00", schoolEnd: "13:00", startLead: 90, endLead: 15, days: [1, 2, 3, 4, 5] },
   arbeit: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15, days: [1, 2, 3, 4, 5] },
   pendeln: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 15, days: [1, 2, 3, 4, 5] },
-  termin: { schoolStart: "14:00", schoolEnd: "15:00", startLead: 90, endLead: 0, days: [new Date().getDay()] }
+  termin: { schoolStart: "14:00", schoolEnd: "15:00", startLead: 90, endLead: 0, days: [new Date().getDay()] },
+  unregelmaessig: { schoolStart: "08:00", schoolEnd: "17:00", startLead: 90, endLead: 0, days: [1, 2, 3, 4, 5] }
 };
 
 type Patch = (p: Partial<Draft>) => void;
@@ -90,29 +91,31 @@ export function TimeFields({ d, set }: { d: Draft; set: Patch }) {
   const st = parseHM(d.schoolStart, { h: 7, m: 55 }), en = parseHM(d.schoolEnd, { h: 12, m: 45 });
   const toggle = (day: number) => { const n = d.days.includes(day) ? d.days.filter(x => x !== day) : [...d.days, day].sort(); if (n.length) set({ days: n }); };
   const sl = Number.isFinite(d.startLead) ? d.startLead : 0, el = Number.isFinite(d.endLead) ? d.endLead : 0;
+  // Unregelmäßig: keine Tage, Zeiten und Vorlaufzeiten, nur die Fußwege
+  const flex = isFlexible(d.mode);
   return <>
-    <fieldset className="card">
+    {!flex && <fieldset className="card">
       <legend>Tage</legend>
       <div className="days" role="group" aria-label="Wochentage">
         {([[1, "Mo", "Montag"], [2, "Di", "Dienstag"], [3, "Mi", "Mittwoch"], [4, "Do", "Donnerstag"], [5, "Fr", "Freitag"], [6, "Sa", "Samstag"], [0, "So", "Sonntag"]] as const).map(([n, s, l]) =>
           <button key={n} type="button" aria-label={l} aria-pressed={d.days.includes(n)} onClick={() => toggle(n)}>{s}</button>)}
       </div>
       <p className="hint">Fahrten für {t.begin} und {t.end} werden für den nächsten dieser Tage gesucht ({daysText(d.days)}).</p>
-    </fieldset>
-    <fieldset className="card">
+    </fieldset>}
+    {!flex && <fieldset className="card">
       <legend>{t.period}</legend>
       <div className="pair">
         <label>{t.begin}<input type="time" {...NO_PM} value={d.schoolStart} required onChange={e => set({ schoolStart: e.target.value })} /></label>
         <label>{t.end}<input type="time" {...NO_PM} value={d.schoolEnd} required onChange={e => set({ schoolEnd: e.target.value })} /></label>
       </div>
-    </fieldset>
+    </fieldset>}
     <fieldset className="card">
       <legend>Fußweg zur Haltestelle</legend>
       <Stepper label="Von zu Hause zum Start" value={d.walkStart} min={0} max={60} step={1} onChange={walkStart => set({ walkStart })} />
       <Stepper label="Von der Zielhaltestelle bis ans Ziel" value={d.walkEnd} min={0} max={60} step={1} onChange={walkEnd => set({ walkEnd })} />
       <p className="hint">Damit sagt dir die App, wann du losgehen musst, und plant den Weg am Ziel ein. 0 lässt den Fußweg weg.</p>
     </fieldset>
-    <fieldset className="card">
+    {flex ? <p className="hint">Bei „Unregelmäßig“ gibt es keine festen Tage und Zeiten: In der Verbindungsansicht wählst du „Jetzt“ oder stellst mit dem Regler die Abfahrtszeit ein.</p> : <fieldset className="card">
       <legend>Angezeigte Verbindungen</legend>
       <Stepper label={`${t.hin}: Verbindungen ab`} hint={`vor ${t.begin}`} value={d.startLead} min={20} max={240} step={5} onChange={startLead => set({ startLead })} />
       <Stepper label={`${t.rueck}: Verbindungen ab`} hint={`vor ${t.end}`} value={d.endLead} min={0} max={120} step={5} onChange={endLead => set({ endLead })} />
@@ -120,14 +123,14 @@ export function TimeFields({ d, set }: { d: Draft; set: Patch }) {
         <span>{t.hin}: Abfahrten ab <b>{minusTime(st.h, st.m, sl)} Uhr</b></span>
         <span>{t.rueck}: Abfahrten ab <b>{minusTime(en.h, en.m, el)} Uhr</b></span>
       </div>
-    </fieldset>
+    </fieldset>}
   </>;
 }
 
 /** Prüft den Entwurf; liefert eine Fehlermeldung und den Tab, in dem sie zu beheben ist */
 export function validateDraft(d: Draft, tab: "route" | "times"): { error: string; tab: "route" | "times" } | null {
   const t = termsOf(d.mode);
-  if (!parseHM(d.schoolStart) || !parseHM(d.schoolEnd)) return { error: `Bitte ${t.begin} und ${t.end} als Uhrzeit angeben.`, tab: "times" };
+  if (!isFlexible(d.mode) && (!parseHM(d.schoolStart) || !parseHM(d.schoolEnd))) return { error: `Bitte ${t.begin} und ${t.end} als Uhrzeit angeben.`, tab: "times" };
   if (tab === "times" || tab === "route") {
     if (d.startStops.some(x => !x) || d.endStops.some(x => !x)) return { error: "Ein Suchfeld ist noch leer. Bitte eine Haltestelle wählen oder das Feld entfernen.", tab: "route" };
     const s = d.startStops as Stop[], e = d.endStops as Stop[];
