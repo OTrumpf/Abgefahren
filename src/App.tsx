@@ -3,6 +3,7 @@ import { Engine, type Snapshot } from "./engine/Engine";
 import { EngineContext, useEngine, useSnapshot } from "./engine/context";
 import { isFlexible, termsOf } from "./lib/settings";
 import { activeTrip, applyTheme, autoSelect, dbAccess, makeTrip, putTrip, removeTrip, selectTrip, useStore } from "./lib/trips";
+import { SLIDER_STEPS, stepOffset } from "./lib/slider";
 import { stopTitle } from "./lib/format";
 import { geoAllowedBefore, startGeo } from "./lib/geoloc";
 import { Onboarding } from "./components/Onboarding";
@@ -70,20 +71,19 @@ function TitlePart({ s, kind }: { s: Snapshot; kind: "start" | "end" }) {
   );
 }
 
-const SLIDER_MAX = 360, SLIDER_STEP = 5;
-/** Regler für die Abfahrtszeit bei „Unregelmäßig“: beginnt bei der aktuellen Uhrzeit, Verbindungen laden nach kurzer Ruhe */
+/** Regler für die Abfahrtszeit bei „Unregelmäßig“: links jetzt, danach volle 5 Minuten; Verbindungen laden nach kurzer Ruhe */
 function DepartureSlider({ offset, onCommit }: { offset: number; onCommit: (min: number) => void }) {
-  const [v, setV] = useState(offset);
+  const [step, setStep] = useState(0);
   const timer = useRef<number>(0);
-  useEffect(() => { setV(offset); }, [offset]);
+  useEffect(() => { if (offset === 0) setStep(0); }, [offset]);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const change = (n: number) => { setV(n); clearTimeout(timer.current); timer.current = window.setTimeout(() => onCommit(n), 400); };
-  const at = new Date(Date.now() + v * 60000);
-  const label = v === 0 ? "jetzt" : `${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")} Uhr`;
+  const change = (n: number) => { setStep(n); clearTimeout(timer.current); timer.current = window.setTimeout(() => onCommit(stepOffset(n)), 400); };
+  const at = new Date(Date.now() + stepOffset(step) * 60000);
+  const label = step === 0 ? "jetzt" : `${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")} Uhr`;
   return (
     <div className="depslider">
       <label htmlFor="dep-slider">Abfahrt ab <b>{label}</b></label>
-      <input id="dep-slider" type="range" min={0} max={SLIDER_MAX} step={SLIDER_STEP} value={v} aria-valuetext={label} onChange={e => change(+e.target.value)} />
+      <input id="dep-slider" type="range" min={0} max={SLIDER_STEPS} step={1} value={step} aria-valuetext={label} onChange={e => change(+e.target.value)} />
     </div>
   );
 }
