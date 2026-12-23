@@ -87,7 +87,7 @@ export function pickBest(conns: Conn[], ctx: Ctx): Conn | null {
   let pool = main.length ? main : usable.length ? usable : conns;
   const walk = ctx.walk || 0;
   if (ctx.mode === "now" && walk) { const reach = pool.filter(c => c.depReal >= addMin(ctx.now, walk)); if (reach.length) pool = reach; }
-  if (ctx.mode === "now") { const fut = pool.filter(c => c.depReal >= addMin(ctx.now, -1)); if (fut.length) pool = fut; }
+  if (ctx.mode === "now") { const fut = pool.filter(c => c.depReal >= addMin(ctx.at ?? ctx.now, -1)); if (fut.length) pool = fut; }
   if (!pool.length) return null;
   const arrFirst = (a: Conn, b: Conn) => (b.arrReal < a.arrReal || (+b.arrReal === +a.arrReal && b.depReal > a.depReal)) ? b : a;
   if (ctx.mode === "start") {

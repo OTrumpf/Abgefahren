@@ -31,6 +31,7 @@ export interface Snapshot {
   settings: Settings;
   dir: Dir;
   when: When;
+  offset: number;
   loading: boolean;
   switching: boolean;
   status: { kind: StatusKind; text: string };
@@ -63,6 +64,8 @@ export class Engine {
   provider: TransitProvider;
   private dir: Dir;
   private when: When = "now";
+  /** Abfahrtszeit-Regler („Unregelmäßig“): Minuten nach jetzt, 0 = jetzt */
+  private offset = 0;
   private conns: Conn[] = [];
   private ctx: Ctx | null = null;
   private board: Departure[] | null = [];
@@ -103,7 +106,7 @@ export class Engine {
 
   constructor(settings: Settings) {
     this.settings = settings;
-    this.dir = autoDir(settings); this.when = autoWhen(this.dir);
+    this.dir = autoDir(settings); this.when = autoWhen(this.dir, settings);
     this.provider = getProvider(settings.providerId);
     configureDb(settings, true);
     this.recall();
@@ -138,7 +141,7 @@ export class Engine {
 
   /** Zu einer anderen gespeicherten Strecke wechseln: Ansicht und Richtung beginnen neu */
   switchTrip(v: Settings): void {
-    this.manualChoice = false; this.dir = autoDir(v); this.when = autoWhen(this.dir);
+    this.manualChoice = false; this.dir = autoDir(v); this.when = autoWhen(this.dir, v); this.offset = 0;
     this.conns = []; this.ctx = null; this.renderedDir = null; this.board = []; this.error = null; this.lastOk = null; this.fromCache = null; this.shownKey = null;
     this.setStatus("load", "Lade Verbindungen …");
     this.applySettings(v, false);
@@ -154,7 +157,7 @@ export class Engine {
   }
 
   // ---------- Letzter Stand ----------
-  private lastKey() { return `${this.pairKey()}|${this.when}`; }
+  private lastKey() { return `${this.pairKey()}|${this.when}${this.offset ? "|" + this.offset : ""}`; }
   /** Gemerkte Verbindungen sofort zeigen, bis die neuen da sind; false, wenn nichts Brauchbares gespeichert ist */
   private recall(): boolean {
     const ctx = this.plan().ctx;
@@ -191,7 +194,7 @@ export class Engine {
 
   private makeSnap(): Snapshot {
     return {
-      version: this.version, viewKey: this.viewKey, settings: this.settings, dir: this.dir, when: this.when, loading: this.loading, switching: this.switching,
+      version: this.version, viewKey: this.viewKey, settings: this.settings, dir: this.dir, when: this.when, offset: this.offset, loading: this.loading, switching: this.switching,
       status: { kind: this.statusKind, text: this.statusText }, ctx: this.ctx, conns: this.conns, ...this.view,
       board: this.board, cancelled: this.cancelledList, error: this.error, hasData: this.conns.length > 0, fromCache: this.fromCache
     };
@@ -230,7 +233,7 @@ export class Engine {
   // ---------- Steuerung ----------
   private applyAuto(): boolean {
     if (this.manualChoice) return false;
-    const d = autoDir(this.settings), w = autoWhen(d);
+    const d = autoDir(this.settings), w = autoWhen(d, this.settings);
     if (d === this.dir && w === this.when) return false;
     this.dir = d; this.when = w; this.switchView(); return true;
   }
@@ -246,9 +249,17 @@ export class Engine {
   setWhen(w: When): void {
     if (this.when === w && !this.loading) return;
     this.manualChoice = true;
-    this.when = w;
+    this.when = w; this.offset = 0;
     if (w === "start") this.dir = "hin";
     if (w === "end") this.dir = "rueck";
+    this.switchView();
+  }
+  /** Abfahrt ab „jetzt + Minuten“ (nur Ansicht „Jetzt“); 0 = sofort */
+  setOffset(min: number): void {
+    const v = Math.max(0, Math.round(min) || 0);
+    if (v === this.offset) return;
+    this.manualChoice = true;
+    this.offset = v; this.when = "now";
     this.switchView();
   }
   reload(): void { this.load(); }
@@ -291,11 +302,12 @@ export class Engine {
     const q: RouteQuery[] = [];
     let ctx: Ctx;
     if (this.when === "now") {
-      q.push(query(now, false));
-      q.push(query(addMin(now, -40), false));   // laufende Fahrten (sonst verschwinden sie nach der Abfahrt)
-      q.push(query(addMin(now, 35), false));
-      q.push(query(addMin(now, 75), false));
-      ctx = { mode: "now", now, walk, walkAfter };
+      const at = addMin(now, this.offset);
+      q.push(query(at, false));
+      if (!this.offset) q.push(query(addMin(now, -40), false));   // laufende Fahrten (sonst verschwinden sie nach der Abfahrt)
+      q.push(query(addMin(at, 35), false));
+      q.push(query(addMin(at, 75), false));
+      ctx = { mode: "now", now, ...(this.offset ? { at } : {}), walk, walkAfter };
     } else if (this.when === "start") {
       const ss = this.schoolStart;
       const day = nextSchoolDay(now, ss.h, ss.m, 0, days);
@@ -318,7 +330,7 @@ export class Engine {
     }
     if (this.provider.gentle) {
       // Eine breite Suche statt mehrerer kleiner
-      const at = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : addMin(now, -30);
+      const at = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : addMin(ctx.at ?? now, ctx.at ? 0 : -30);
       const windowMin = ctx.mode === "start" ? Math.max(30, this.settings.startLead - 10) : 120;
       return { q: [{ ...query(at, false), windowMin }], ctx, from };
     }
@@ -346,8 +358,9 @@ export class Engine {
       ok.forEach(r => (r.value || []).forEach(legs => { try { const n = buildConn(legs); if (!map.has(n.sig)) map.set(n.sig, n); } catch { /* unbrauchbar */ } }));
       let conns = [...map.values()].sort((a, b) => +a.depPlan - +b.depPlan);
       if (ctx.mode === "now") {
-        const fut = conns.filter(c => c.depReal >= addMin(ctx.now, -1)).slice(0, 8);
-        conns = [...conns.filter(c => c.depReal < addMin(ctx.now, -1) && c.arrReal > ctx.now && !c.cancelled), ...fut];
+        const from = ctx.at ?? ctx.now;
+        const fut = conns.filter(c => c.depReal >= addMin(from, -1)).slice(0, 8);
+        if (ctx.at) conns = fut; else conns = [...conns.filter(c => c.depReal < addMin(ctx.now, -1) && c.arrReal > ctx.now && !c.cancelled), ...fut];
       }
       if (ctx.mode === "start") conns = conns.filter(c => c.arrPlan <= addMin(ctx.deadline!, 15) && c.depPlan >= ctx.first!);
       if (ctx.mode === "end") conns = conns.filter(c => c.depPlan >= ctx.earliest!).slice(0, 8);
@@ -638,7 +651,7 @@ export class Engine {
   private prefetchSegments(ctx: Ctx, from: string): void {
     if (this.provider.gentle) return;
     try {
-      const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
+      const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.at ?? ctx.now;
       const last = ctx.mode === "start" ? ctx.latest! : addMin(start, 60);
       this.waysFor([], this.destId).forEach(hubs => { this.segments(from, hubs, start, last).catch(() => { /* später erneut */ }); });
     } catch { /* Vorabruf ist optional */ }
@@ -647,7 +660,7 @@ export class Engine {
   private async segmentExtras(ctx: Ctx, conns: Conn[], from: string): Promise<Conn[]> {
     if (this.provider.gentle) return [];
     const dest = this.destId;
-    const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
+    const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.at ?? ctx.now;
     const last = ctx.mode === "start" ? ctx.latest! : new Date(Math.max(+addMin(start, 60), ...conns.map(c => +c.depPlan)));
     const inWindow = (c: Conn) => ctx.mode === "start" ? c.depPlan >= ctx.first! && c.arrPlan <= addMin(ctx.deadline!, 15)
       : ctx.mode === "end" ? c.depPlan >= ctx.earliest! && c.depPlan <= last
@@ -685,7 +698,7 @@ export class Engine {
   private async findCancelled(ctx: Ctx, conns: Conn[], from: string): Promise<GoneEntry[]> {
     const watch = (this.watchAll()[this.pairKey()] || []).map(w => { const [stop, line, dest, type] = w.split("|"); return { stop, line, dest, type }; });
     const stops = [...new Set([this.provider.stationKey(from), ...watch.map(w => w.stop)])].filter((x): x is string => !!x).slice(0, this.provider.gentle ? 3 : 8);
-    const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.now;
+    const start = ctx.mode === "start" ? ctx.first! : ctx.mode === "end" ? ctx.earliest! : ctx.at ?? ctx.now;
     const end = ctx.mode === "start" ? ctx.deadline! : new Date(Math.max(+addMin(start, 120), ...conns.map(c => +c.depPlan)));
     const offset = Math.max(0, Math.floor((+start - Date.now()) / 60000));
     const names = new Map<string | null, string>();

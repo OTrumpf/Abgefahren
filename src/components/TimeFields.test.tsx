@@ -24,3 +24,16 @@ describe("Minuten-Felder", () => {
     expect(screen.getByText("12:35 Uhr")).toBeInTheDocument();
   });
 });
+
+describe("Unregelmäßig", () => {
+  it("fragt weder Tage noch Zeiten ab, nur die Fußwege", () => {
+    function Flex() {
+      const [d, setD] = useState<Draft>({ ...emptyDraft("bayern"), ...PRESETS.unregelmaessig, mode: "unregelmaessig" });
+      return <TimeFields d={d} set={p => setD(x => ({ ...x, ...p }))} />;
+    }
+    render(<Flex />);
+    expect(screen.queryByRole("group", { name: "Wochentage" })).toBeNull();
+    expect(screen.queryByText("Angezeigte Verbindungen")).toBeNull();
+    expect(screen.getByLabelText("Von zu Hause zum Start (Minuten)")).toBeInTheDocument();
+  });
+});

@@ -15,8 +15,11 @@ export const MODES: Record<ModeId, Terms> = {
   schule: { name: "Schulweg", hin: "Zur Schule", rueck: "Nach Hause", begin: "Schulbeginn", end: "Schulende", period: "Unterricht" },
   arbeit: { name: "Arbeitsweg", hin: "Zur Arbeit", rueck: "Nach Hause", begin: "Arbeitsbeginn", end: "Arbeitsende", period: "Arbeitszeit" },
   pendeln: { name: "Pendeln", hin: "Hin", rueck: "Zurück", begin: "Beginn", end: "Ende", period: "Zeiten" },
-  termin: { name: "Termin", hin: "Hinfahrt", rueck: "Rückfahrt", begin: "Terminbeginn", end: "Terminende", period: "Termin" }
+  termin: { name: "Termin", hin: "Hinfahrt", rueck: "Rückfahrt", begin: "Terminbeginn", end: "Terminende", period: "Termin" },
+  unregelmaessig: { name: "Unregelmäßig", hin: "Hinfahrt", rueck: "Rückfahrt", begin: "Beginn", end: "Ende", period: "Zeiten" }
 };
+/** Art des Wegs ohne feste Tage und Zeiten: „Jetzt“ und ein Regler für die Abfahrtszeit */
+export const isFlexible = (m: string) => m === "unregelmaessig";
 export const MODE_IDS = Object.keys(MODES) as ModeId[];
 export const termsOf = (m: string): Terms => (MODES as Record<string, Terms>)[m] || MODES.schule;
 

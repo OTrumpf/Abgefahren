@@ -213,7 +213,7 @@ export function Hero({ v, ctx, nav, error, unchecked = null }: { v: View | null;
   if (!c) return (
     <section className="hero notice" aria-live="polite">
       <h2>Keine Verbindung gefunden</h2>
-      <p>{ctx.mode === "now" ? "In den nächsten zwei Stunden fährt auf dieser Strecke nichts." : "Für diesen Zeitraum gibt es auf dieser Strecke keine Fahrt. Mehr Vorlauf in den Einstellungen der Strecke hilft oft."}</p>
+      <p>{ctx.mode === "now" ? (ctx.at ? "Ab dieser Uhrzeit fährt in den nächsten zwei Stunden auf dieser Strecke nichts." : "In den nächsten zwei Stunden fährt auf dieser Strecke nichts.") : "Für diesen Zeitraum gibt es auf dieser Strecke keine Fahrt. Mehr Vorlauf in den Einstellungen der Strecke hilft oft."}</p>
     </section>
   );
   const h = headline(c, ctx, new Date()), st = connStatus(c, ctx);

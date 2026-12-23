@@ -111,3 +111,21 @@ describe("Vorgewählte Ansicht", () => {
     expect(autoWhen(autoDir(mk(), at(14, 14)))).toBe("end");
   });
 });
+
+describe("Strecke „Unregelmäßig“", () => {
+  const flex = () => mk({ mode: "unregelmaessig" });
+  it("bleibt gespeichert und startet mit „Jetzt“ (Hinfahrt), egal zu welcher Uhrzeit", async () => {
+    const { autoWhen } = await import("./trips");
+    putTrip(makeTrip(flex()));
+    expect(reload().trips[0]).toMatchObject({ name: "Unregelmäßig", icon: "herz", settings: { mode: "unregelmaessig" } });
+    for (const t of [at(14, 6), at(14, 14), at(15, 22)]) {
+      expect(autoDir(flex(), t)).toBe("hin");
+      expect(autoWhen(autoDir(flex(), t), flex())).toBe("now");
+    }
+  });
+  it("wird nie automatisch nach Uhrzeit gewählt", () => {
+    const a = makeTrip(flex()), b = makeTrip(mk());
+    expect(dueTrip([a], at(14, 7, 30))).toBeNull();
+    expect(dueTrip([a, b], at(14, 7, 30))).toBe(b);
+  });
+});
