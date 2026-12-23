@@ -1,3 +1,4 @@
+// Die Kurzbefehl-Datei (.shortcut) geht nie über diesen Speicher: Sonst benennt Safari den Download um (.shortcut.html).
 // Offline-Start: Die App öffnet auch ohne Empfang. Seite immer zuerst aus dem Netz (sonst bliebe eine alte Version stehen),
 // Dateien mit Prüfsumme im Namen aus dem Speicher. Fahrplandaten laufen nie über diesen Speicher.
 const CACHE = "abgefahren-v1";
@@ -19,9 +20,9 @@ async function put(req, res) {
 
 self.addEventListener("fetch", e => {
   const { request } = e, url = new URL(request.url), scope = self.registration.scope;
-  if (request.method !== "GET" || !request.url.startsWith(scope) || url.pathname.endsWith("/version.json")) return;
+  if (request.method !== "GET" || !request.url.startsWith(scope) || url.pathname.endsWith("/version.json") || url.pathname.endsWith(".shortcut")) return;
   if (request.mode === "navigate") {
-    e.respondWith(fetch(request).then(res => { if (res.ok) e.waitUntil(put(scope, res.clone())); return res; }).catch(async () => (await caches.match(scope, { ignoreVary: true })) || Response.error()));
+    e.respondWith(fetch(request).then(res => { if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) e.waitUntil(put(scope, res.clone())); return res; }).catch(async () => (await caches.match(scope, { ignoreVary: true })) || Response.error()));
     return;
   }
   if (!url.pathname.includes("/assets/") && !/\.(svg|png|webmanifest)$/.test(url.pathname)) return;
